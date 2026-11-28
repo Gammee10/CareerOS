@@ -16,8 +16,8 @@ The 10-stage workflow is a guide, not a rulebook. One stage at a time.
 | DESIGN | 5   | Technical discovery      | ✅ done (9/9)   | [05-technical-discovery.md](05-technical-discovery.md)           |
 | DESIGN | 6   | Design                   | ✅ done (D1–D8) | [06-design/](06-design/README.md)                                |
 | BUILD  | 7   | Foundation               | ✅ done (9/9)   | [07-foundation/](07-foundation/walking-skeleton.md)              |
-| BUILD  | 8   | Plan the work            | 🟡 next         | —                                                                |
-| BUILD  | 9   | Feature build loop       | not started     | —                                                                |
+| BUILD  | 8   | Plan the work            | ✅ done (8/8)   | [08-plan/](08-plan/01-slices.md)                                 |
+| BUILD  | 9   | Feature build loop       | 🟡 next         | —                                                                |
 | BUILD  | 10  | Quality gates            | not started     | —                                                                |
 
 ## Where things live
@@ -28,6 +28,7 @@ The 10-stage workflow is a guide, not a rulebook. One stage at a time.
 | `adr/`           | every decision that was expensive to make, and when to revisit it                |
 | `06-design/`     | D1–D8: drivers, shape, boundaries, data, interfaces, operate, challenge, protect |
 | `07-foundation/` | the walking skeleton record and the observability baseline                       |
+| `08-plan/`       | vertical slices, order, tickets, DoR/DoD, sizing, estimates, milestones, weekly  |
 | `runbooks/`      | RB1–RB8: one file per failure, four questions each                               |
 
 ## Conventions

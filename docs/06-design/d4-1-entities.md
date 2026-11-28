@@ -7,15 +7,15 @@ concurrency and retention come in D4.2–D4.7.
 
 ## 1. The seven tables
 
-| Table          | Owner module | Holds                                                                          | Why it exists                                                      |
-| -------------- | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `profiles`     | (platform)   | One row per user: timezone                                                     | `auth.users` is Supabase's; we need a timezone and a place to grow |
-| `applications` | ledger       | The applications themselves                                                    | The thing the product is about                                     |
-| `events`       | ledger       | Append-only history of every change                                            | Timeline now, analytics later (ADR 0007)                           |
-| `inbound`      | intake       | One row per forwarded email: raw text, parse result, queue state, review state | The queue **and** the audit trail of what arrived                  |
-| `due_items`    | planning     | Things owed, both extracted and generated                                      | Snooze/done state has to live somewhere                            |
-| `digests`      | delivery     | One row per sent weekly email                                                  | The idempotency key that prevents double sends                     |
-| _(none)_       | —            | —                                                                              | No `review_items` — see decision 1 below                           |
+| Table          | Owner module | Holds                                                                          | Why it exists                                                                            |
+| -------------- | ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `profiles`     | (platform)   | One row per user: timezone                                                     | Better Auth owns `user`/`session`/`account`/`verification`; `profiles` adds what is ours |
+| `applications` | ledger       | The applications themselves                                                    | The thing the product is about                                                           |
+| `events`       | ledger       | Append-only history of every change                                            | Timeline now, analytics later (ADR 0007)                                                 |
+| `inbound`      | intake       | One row per forwarded email: raw text, parse result, queue state, review state | The queue **and** the audit trail of what arrived                                        |
+| `due_items`    | planning     | Things owed, both extracted and generated                                      | Snooze/done state has to live somewhere                                                  |
+| `digests`      | delivery     | One row per sent weekly email                                                  | The idempotency key that prevents double sends                                           |
+| _(none)_       | —            | —                                                                              | No `review_items` — see decision 1 below                                                 |
 
 ## 2. Relationships
 
@@ -38,9 +38,9 @@ erDiagram
 ## 3. SQL
 
 ```sql
--- One row per user. Mirrors auth.users; the timezone drives the digest.
+-- One row per user. Mirrors Better Auth's `user` table (UUID IDs enabled); the timezone drives the digest.
 create table public.profiles (
-  id          uuid primary key references auth.users(id) on delete cascade,
+  id          uuid primary key references public."user"(id) on delete cascade,
   timezone    text not null default 'Africa/Nairobi',
   created_at  timestamptz not null default now()
 );
@@ -130,7 +130,8 @@ create table public.digests (
 ```
 
 Row-level security is added in D4.3, but the shape is already decided: every table has `owner_id`,
-and every policy is `owner_id = auth.uid()`.
+and every policy checks `owner_id = current_setting('app.owner_id', true)::uuid` via a scoped
+transaction helper (ADR 0010).
 
 ---
 

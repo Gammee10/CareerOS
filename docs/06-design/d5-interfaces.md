@@ -27,7 +27,7 @@ OpenAPI document would be generated _from_.
 | -------------------- | ------------------------------------------------------ | ------------------------- | ---------------------------------------- |
 | **Browser ↔ server** | the Next.js client ↔ route handlers                    | HTTPS, session cookie     | Zod schemas per route                    |
 | **Server ↔ modules** | routes ↔ `intake` / `ledger` / `planning` / `delivery` | in-process function calls | TypeScript types exported by each module |
-| **Server ↔ outside** | server ↔ Gmail, Supabase, scheduler                    | IMAP/SMTP, SQL, HTTPS     | the adapter inside each module           |
+| **Server ↔ outside** | server ↔ Gmail, Neon Postgres, scheduler               | IMAP/SMTP, SQL, HTTPS     | the adapter inside each module           |
 
 ## 3. The route surface
 
@@ -92,12 +92,11 @@ strict rule applies.
 
 ## 6. Rules for every outside system
 
-| System                        | Timeout                   | Retry policy                                                                                            | What the user sees while it fails                                              |
-| ----------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **IMAP (Gmail)**              | 20 s connect, 20 s fetch  | No retry inside a run. The message stays `processing`, the lease expires, the next 5-minute run retries | Stale banner after 30 min                                                      |
-| **SMTP (Gmail)**              | 15 s                      | One retry inside the catch-up window (D4.2)                                                             | Nothing — the digest simply arrives later or not that week                     |
-| **Postgres (Supabase)**       | `statement_timeout = 5 s` | No automatic retry; the queue retries the whole job                                                     | "Something went wrong, nothing was changed"                                    |
-| **Supabase Storage** (export) | 60 s                      | One retry                                                                                               | Nothing visible; a failed backup is logged and surfaced in the freshness panel |
+| System              | Timeout                   | Retry policy                                                                                            | What the user sees while it fails                          |
+| ------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **IMAP (Gmail)**    | 20 s connect, 20 s fetch  | No retry inside a run. The message stays `processing`, the lease expires, the next 5-minute run retries | Stale banner after 30 min                                  |
+| **SMTP (Gmail)**    | 15 s                      | One retry inside the catch-up window (D4.2)                                                             | Nothing — the digest simply arrives later or not that week |
+| **Postgres (Neon)** | `statement_timeout = 5 s` | No automatic retry; the queue retries the whole job                                                     | "Something went wrong, nothing was changed"                |
 
 **No circuit breaker.** A circuit breaker protects a high-traffic service from hammering a dead
 dependency. Here the caller runs every five minutes — **the scheduler is the circuit breaker**, and
