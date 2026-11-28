@@ -21,7 +21,7 @@ No invented precision — good / ok / bad against the three drivers that discrim
 | Parser              | Deterministic rules              | LLM per email                   | **good**    | ok (recall ceiling)     | good       | chosen stands                                                                                             |
 | Module split        | Four deep modules                | Seven capability modules        | good        | good                    | **good**   | chosen stands                                                                                             |
 | Digest delivery     | At-least-once, bounded duplicate | At-most-once (mark before send) | good        | **bad** (silent misses) | good       | **chosen stands; ADR 0009**                                                                               |
-| Auth                | Supabase Auth                    | Clerk / Auth.js                 | **good**    | good                    | ok         | chosen stands                                                                                             |
+| Auth                | Better Auth (self-hosted)        | Neon Auth / Auth.js             | **good**    | good                    | **good**   | chosen stands (ADR 0010)                                                                                  |
 | "Do nothing" option | —                                | Manual spreadsheet + calendar   | **good**    | **bad**                 | **good**   | _This is the real competitor._ Rejected because the product's whole claim is that the check costs nothing |
 
 **The one honest admission in this table:** for a single user, "do nothing" scores well on cost and
@@ -78,12 +78,12 @@ one is a way the product lies to its user.
 
 | Boundary                  | Threat                                                        | Mitigation                                                                                                                                    | Residual                                            |
 | ------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **B1 Browser → server**   | Session hijack, CSRF, XSS via rendered email content          | HttpOnly cookies, Supabase session, CSRF token on every state-changing POST, **email content rendered as text, never as HTML**                | Low                                                 |
+| **B1 Browser → server**   | Session hijack, CSRF, XSS via rendered email content          | HttpOnly cookies, Better Auth session, CSRF token on every state-changing POST, **email content rendered as text, never as HTML**             | Low                                                 |
 | **B1**                    | Clickjacking / embedding                                      | frame-ancestors CSP                                                                                                                           | Low                                                 |
 | **B2 Scheduler → ingest** | Anyone on the internet can call it: DoS, cost, mailbox reads  | 32-byte bearer token compared in constant time; **no data in the response**; no mailbox work without a valid token; rate limit per IP         | **Medium** — a public endpoint is a public endpoint |
 | **B3 Server → Gmail**     | Credential theft grants mailbox access                        | app password in env only, never logged, never in the client bundle, revocable                                                                 | Medium (ADR 0001, L3)                               |
 | **B4 Email → ingest**     | **Forged forwards**, junk, HTML/JS payloads, huge attachments | unknown plus-code → discarded; unknown sender → Review; **parse text only**; hard cap on message size; never execute or render remote content | Medium — email is untrusted by definition           |
-| **B5 Server → Supabase**  | Service-key leak = full database                              | server-only env, never bundled, RLS as a second wall for user paths, rotate if exposed                                                        | Low                                                 |
+| **B5 Server → Neon**      | Privileged DB credential leak = full database                 | server-only env, never bundled, scoped non-owner role + RLS for user paths, rotate if exposed                                                 | Low                                                 |
 
 **The B4 mitigation deserves emphasis:** the app renders email-derived text — subjects, snippets — so
 **that text is attacker-controlled**. Rendering it as HTML anywhere would be a stored-XSS hole with
@@ -101,7 +101,7 @@ the user's own session as the prize. It renders as text, always.
 | 4   | The digest had nothing to say — 11 of 15 emails carry no date — so it became noise | **Medium-high** | Digests with 0 items; user stops opening         |
 | 5   | The pinger died and nobody noticed for weeks                                       | Medium          | Stale banner ignored                             |
 | 6   | Gmail disabled the mailbox                                                         | Low-medium      | Auth failures (RB6)                              |
-| 7   | Free tier changed under us                                                         | Low             | Vercel/Supabase notices                          |
+| 7   | Free tier changed under us                                                         | Low             | Vercel/Neon notices                              |
 | 8   | Scope crept: analytics "just one screen", then a pipeline board                    | Medium          | Stories beyond the seven                         |
 
 **Two of these are product risks, not engineering risks** — #2 and #4 — and both were visible in

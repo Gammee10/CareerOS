@@ -19,12 +19,12 @@ If a piece is not on that list, we do not write it.
 
 | Piece          | Build / buy / borrow | Choice                                          | Why                                                                                  |
 | -------------- | -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Database       | Borrow               | **Supabase Postgres (free)**                    | Already proven in Spike 5; backups and pooling included                              |
+| Database       | Borrow               | **Neon Serverless Postgres (free)**             | Standard Postgres with pooling, many free projects, no 7-day pause (ADR 0010)        |
 | Inbound email  | Borrow               | **Gmail + IMAP** (ADR 0001)                     | No domain available; validated in Spike 2                                            |
 | Queue          | Build on Postgres    | **One table** (Spike 5)                         | No broker needed; 6/6 tests passed                                                   |
 | Parser         | **Build**            | Own rules                                       | This _is_ the product; a black-box model cannot be tested or trusted                 |
 | Due logic      | **Build**            | Own code                                        | The wedge; nobody sells it                                                           |
-| Auth           | Buy                  | **Supabase Auth**                               | Same project, magic link, `auth.uid()` for `owner_id`                                |
+| Auth           | Borrow (library)     | **Better Auth (self-hosted on Neon + Drizzle)** | Magic links over Gmail SMTP, no vendor lock-in, owns tables in Postgres (ADR 0010)   |
 | Outbound email | Borrow               | **Gmail SMTP**                                  | No domain; same credential as ingestion                                              |
 | Hosting        | Borrow               | **Vercel Hobby + free external scheduler ($0)** | Serverless; ingest triggered every 5 min ([ADR 0002](adr/0002-serverless-ingest.md)) |
 | Scheduler      | Build                | Cron + DB idempotency key                       | Spike 4: the key is the safety net, not the timer                                    |
@@ -81,7 +81,7 @@ both break. Recorded here so it is not a surprise.
 | --------------------------------- | ----------------------------------------- |
 | Vercel Hobby                      | $0.00                                     |
 | External scheduler (cron-job.org) | $0.00                                     |
-| Supabase                          | $0.00                                     |
+| Neon (Postgres)                   | $0.00                                     |
 | Gmail (in and out)                | $0.00                                     |
 | **Total**                         | **$0.00** — below even the `< $10` target |
 

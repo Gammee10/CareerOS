@@ -36,20 +36,21 @@ that export rotates out, up to 7 days later. Written down here so "delete" is no
 
 ## 3. Backup and restore
 
-The free tier has no database backups (Stage 5, R4), so we make our own.
+Neon's free tier provides point-in-time history/branching (short window), and we supplement it with a
+logical export (R4, ADR 0010):
 
-|                           |                                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------- |
-| **What**                  | A logical export of all six tables as JSON, one file per night                                        |
-| **Where**                 | Supabase Storage, private bucket                                                                      |
-| **How often**             | Nightly, triggered by the same scheduler                                                              |
-| **Rotation**              | 7 files, oldest deleted                                                                               |
-| **RPO (structured data)** | **24 hours**                                                                                          |
-| **RTO**                   | **4 hours** — download, restore into a fresh Supabase project, update one connection string, redeploy |
-| **Rehearsal**             | Once, in Stage 10, on a throwaway project. A backup that has never been restored is a belief          |
+|                           |                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **What**                  | Neon branch/point-in-time history + a logical JSON export of all six tables                               |
+| **Where**                 | Neon restore history + downloadable export via `/api/export` (or manual operator snapshot)                |
+| **How often**             | Continuous Neon history + periodic/on-demand export                                                       |
+| **Rotation**              | 7-day export history                                                                                      |
+| **RPO (structured data)** | **< 24 hours** (within Neon's free restore window)                                                        |
+| **RTO**                   | **< 1 hour** — restore branch in Neon, or import JSON into a fresh Neon project and update `DATABASE_URL` |
+| **Rehearsal**             | Once, in Stage 10, on a throwaway Neon branch. A backup that has never been restored is a belief          |
 
-**What it does not protect against:** losing Supabase itself, because the exports live there too. The
-mitigation is manual — the owner can download the latest export at any time. For a single-user
+**What it does not protect against:** losing Neon itself if no local JSON export was downloaded.
+The mitigation is manual — the owner can download the JSON export at any time. For a single-user
 portfolio project that is an acceptable hole, and it is stated rather than hidden.
 
 **What cannot be recovered at all:** anything typed after the last export, and the Gmail mailbox
@@ -88,7 +89,7 @@ allowed to touch tables directly (D3 §6).
 
 | Tier                        | Data                                                                 | Protection                                                                                        |
 | --------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **1. Account**              | Email address, timezone                                              | RLS by `owner_id`; TLS in transit; encrypted at rest by Supabase                                  |
+| **1. Account**              | Email address, timezone                                              | RLS by `owner_id`; TLS in transit; encrypted at rest by Neon                                      |
 | **2. Third-party PII**      | Recruiter names, interviewer addresses inside emails, `from_address` | 7-day body retention, snippet 30 days, metadata 12 months                                         |
 | **3. Sensitive in passing** | Salary figures, visa status, health details that appear in emails    | Same as tier 2 — we do not parse or store them deliberately; they ride along and expire in 7 days |
 | **4. Derived**              | Stage, due dates                                                     | No special treatment                                                                              |

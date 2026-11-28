@@ -81,18 +81,18 @@ is deliberately not a folder.
 
 ## 3. One rule, one place
 
-| Rule                                      | Owner        | Enforced at                           |
-| ----------------------------------------- | ------------ | ------------------------------------- |
-| Company / role / stage extraction         | intake       | code + golden-corpus tests            |
-| Confidence threshold for review           | intake       | code                                  |
-| A message becomes at most one application | intake       | unique `inbound.message_id`           |
-| Allowed status transitions                | ledger       | code + database check                 |
-| Every mutation writes an event            | ledger       | one transaction                       |
-| A user sees only their rows               | every module | database RLS, `owner_id = auth.uid()` |
-| Silence prompt after 10 quiet days        | planning     | code + unique key                     |
-| Digest eligibility and catch-up           | delivery     | code                                  |
-| One digest per user per week              | delivery     | unique `(owner, iso_year, iso_week)`  |
-| Raw email 7 days, snippet 30 days         | intake       | scheduled purge inside `ingest()`     |
+| Rule                                      | Owner        | Enforced at                                                            |
+| ----------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| Company / role / stage extraction         | intake       | code + golden-corpus tests                                             |
+| Confidence threshold for review           | intake       | code                                                                   |
+| A message becomes at most one application | intake       | unique `inbound.message_id`                                            |
+| Allowed status transitions                | ledger       | code + database check                                                  |
+| Every mutation writes an event            | ledger       | one transaction                                                        |
+| A user sees only their rows               | every module | database RLS, `owner_id = current_setting('app.owner_id', true)::uuid` |
+| Silence prompt after 10 quiet days        | planning     | code + unique key                                                      |
+| Digest eligibility and catch-up           | delivery     | code                                                                   |
+| One digest per user per week              | delivery     | unique `(owner, iso_year, iso_week)`                                   |
+| Raw email 7 days, snippet 30 days         | intake       | scheduled purge inside `ingest()`                                      |
 
 **Duplicated rules are the smell.** If a rule appears in a second module, one of them is wrong — the
 second should call the first.

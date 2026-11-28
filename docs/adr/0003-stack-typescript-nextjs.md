@@ -36,3 +36,9 @@ purpose would mean starting on a version already past its release cycle.
 
 The build was verified on 16.4.3: / renders statically, /api/health is dynamic, and the build
 needs no secrets because the database client is created lazily. Nothing else in this ADR changes.
+
+## Amendment - 2026-11-28: Neon Postgres and Better Auth (ADR 0010)
+
+Database and authentication moved from Supabase (`@supabase/ssr`) to **Neon Serverless Postgres**
+and self-hosted **Better Auth** (`better-auth` with Drizzle and `nodemailer` magic links). See
+[ADR 0010](0010-neon-postgres-and-better-auth.md) for the rationale and rejected alternatives.

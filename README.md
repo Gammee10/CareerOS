@@ -34,7 +34,8 @@ serverless functions, with Postgres as both the record and the work queue.
 
 - **Hosting:** Vercel, `dub1` (the same region as the database — measured at 1.7 s per ingest versus
   13.6 s from elsewhere)
-- **Data and auth:** Supabase Postgres + Auth, `eu-west-1`
+- **Data:** Neon Serverless Postgres, `eu-west-1`
+- **Auth:** Better Auth (self-hosted, magic links via Gmail SMTP)
 - **Mail:** Gmail (IMAP in, SMTP out)
 - **Trigger:** a free external scheduler, every 5 minutes
 - **No always-on process anywhere**
@@ -92,15 +93,15 @@ missing secret fails immediately with a readable message instead of halfway thro
 cp .env.example .env.local   # then fill it in
 ```
 
-**Never commit a filled copy.** Two secrets here are unusually sensitive: the **service-role key**
-bypasses row-level security, and the **Gmail app password** grants full access to the project
+**Never commit a filled copy.** Two secrets here are unusually sensitive: **`DATABASE_URL`** grants
+full access to the database, and the **Gmail app password** grants full access to the project
 mailbox. Both are server-only, never logged, and rotate by regenerating them and updating one place.
 
 ## Constraints (deliberate)
 
 | Constraint              | Why                                                                |
 | ----------------------- | ------------------------------------------------------------------ |
-| **$0 hosting**          | Vercel Hobby + Supabase Free; the architecture was chosen to fit   |
+| **$0 hosting**          | Vercel Hobby + Neon Free; the architecture was chosen to fit       |
 | **No always-on server** | Serverless functions plus a free scheduler                         |
 | **No LLM**              | Rules are testable, private, and free; unclear mail goes to Review |
 | **One user**            | Multi-user is a column (`owner_id`) away, not a redesign           |

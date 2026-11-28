@@ -20,28 +20,28 @@ Everything below is written as _rule | enforced at | test_.
 
 ## 0. One decision that determines how ownership is enforced
 
-**The server must not use the service-role key for user requests.**
+**User requests must never run as the table owner / `BYPASSRLS` role.**
 
-| Option                                                                                     | Strength                                                                                                        | Weakness                                                                                |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| **A. User-session key for user requests; service role only for scheduled ingest** (chosen) | RLS is genuinely enforced on every user-facing query; a bug in a `where` clause cannot leak another user's data | Two database identities to configure; the ingest path must filter by `owner_id` in code |
-| B. Service role everywhere, filter by `owner_id` in code                                   | One identity, simpler setup                                                                                     | RLS is decorative — one forgotten `where` clause leaks data, and no test would catch it |
+| Option                                                                                                                                 | Strength                                                                                                        | Weakness                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **A. Non-superuser app role + `SET LOCAL app.owner_id` for user requests; owner role only for scheduled jobs and migrations** (chosen) | RLS is genuinely enforced on every user-facing query; a bug in a `where` clause cannot leak another user's data | Two DB identities / roles to configure; user queries must run inside the `withOwner` helper |
+| B. Privileged role everywhere, filter by `owner_id` in code                                                                            | One identity, simpler setup                                                                                     | RLS is decorative — one forgotten `where` clause leaks data, and no test would catch it     |
 
-**Recommendation: A.** The scheduled ingest has no user session, so it legitimately uses the service
-role — but that path touches exactly one user's rows, resolved from the plus-code, and is covered by
-its own tests. Everywhere a human is involved, the database enforces ownership.
+**Recommendation: A.** Scheduled ingest has no user session, so it uses the privileged role —
+resolving `owner_id` from the plus-code and covered by its own tests. Everywhere a human is
+involved, Postgres RLS enforces ownership via `current_setting('app.owner_id', true)::uuid`.
 
 ---
 
 ## 1. Ownership and deletion
 
-| #   | Invariant                                    | Enforced at                                                                      | Test                                                              |
-| --- | -------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | Every row has an owner                       | **DB**: `owner_id uuid not null` FK                                              | schema test                                                       |
-| 2   | A user can only read or write their own rows | **DB**: RLS `owner_id = auth.uid()` on every table                               | two users, cross-read returns 0 rows; cross-update returns 0 rows |
-| 3   | A row can never reference another user's row | **DB**: composite FK `(application_id, owner_id)` → `applications(id, owner_id)` | direct insert with mismatched owner fails                         |
-| 4   | Deleting a user deletes everything they own  | **DB**: `on delete cascade`                                                      | delete user → all six tables have 0 rows for that id              |
-| 5   | No orphan rows                               | **DB**: FKs on every link                                                        | insert with a nonexistent parent fails                            |
+| #   | Invariant                                    | Enforced at                                                                         | Test                                                              |
+| --- | -------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1   | Every row has an owner                       | **DB**: `owner_id uuid not null` FK                                                 | schema test                                                       |
+| 2   | A user can only read or write their own rows | **DB**: RLS `owner_id = current_setting('app.owner_id', true)::uuid` on every table | two users, cross-read returns 0 rows; cross-update returns 0 rows |
+| 3   | A row can never reference another user's row | **DB**: composite FK `(application_id, owner_id)` → `applications(id, owner_id)`    | direct insert with mismatched owner fails                         |
+| 4   | Deleting a user deletes everything they own  | **DB**: `on delete cascade`                                                         | delete user → all six tables have 0 rows for that id              |
+| 5   | No orphan rows                               | **DB**: FKs on every link                                                           | insert with a nonexistent parent fails                            |
 
 Rule 3 is the quiet one: without the composite FK, a due item could reference an application owned by
 someone else, and the only thing preventing it would be careful code.

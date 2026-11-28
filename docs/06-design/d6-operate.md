@@ -31,7 +31,7 @@ captures that.
 | Is it running but failing?            | Last N run outcomes and the error                                                 | `job_runs.error`             |
 | What is stuck?                        | Counts of `processing` past lease, `pending` past backoff, `dead`, `needs_review` | `/status`                    |
 | Did this week's digest go out?        | Digest row for the current ISO week                                               | `/status`                    |
-| Is the database up and how big is it? | Connection error rate, row counts                                                 | Supabase dashboard (manual)  |
+| Is the database up and how big is it? | Connection error rate, row counts                                                 | Neon console (manual)        |
 | Did last night's export succeed?      | Export run row + file listing                                                     | `/status`                    |
 | What changed recently?                | Deploy list with timestamps                                                       | Vercel dashboard             |
 | Was it us or an outside service?      | Dependency name on every error                                                    | structured logs              |
@@ -137,9 +137,9 @@ Four lines each: **symptom → check → action → escalate.**
 ### RB4 — Database unreachable
 
 - **Symptom:** 503s everywhere; ingest failing with a connection error.
-- **Check:** Supabase dashboard status; project paused for inactivity (unlikely while ingest runs).
-- **Action:** resume the project in the dashboard; verify the connection string is unchanged.
-- **Escalate:** Supabase support (community).
+- **Check:** Neon console status; compute endpoint health and storage/compute quota. (Neon scales compute to zero when idle and wakes on the next query — there is no 7-day inactivity pause.)
+- **Action:** verify the `DATABASE_URL` pooled host in Vercel matches the Neon branch; check Neon service status.
+- **Escalate:** Neon support (community / status page).
 
 ### RB5 — Scheduler dead
 
@@ -157,9 +157,9 @@ Four lines each: **symptom → check → action → escalate.**
 
 ### RB7 — Backup failing
 
-- **Symptom:** no export run for more than 24 hours.
-- **Check:** `job_runs` for `export`; Storage quota; credentials.
-- **Action:** fix the cause, run the export manually. Then **restore from the latest export once** — an untested backup is a belief.
+- **Symptom:** no export run for more than 24 hours, or Neon restore history unavailable.
+- **Check:** `job_runs` for `export`; Neon branch/restore history; `DATABASE_URL` connectivity.
+- **Action:** fix the cause, run the export manually. Then **restore from the latest snapshot/export once** into a scratch Neon branch — an untested backup is a belief.
 - **Escalate:** none.
 
 ## 7. What this deliberately does not have

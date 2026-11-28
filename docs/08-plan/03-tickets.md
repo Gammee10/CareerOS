@@ -30,8 +30,8 @@ before it holds any of my data.
 **Out of scope:** passwords, sign-up flow, password reset, profile editing, timezone UI (defaults to
 `Africa/Nairobi`).
 
-**Invariants:** #1 every row has an owner · #2 RLS `owner_id = auth.uid()`.
-**Relies on:** the Supabase Auth decision (Step 3), `profiles` (D4.1), RLS (D4.3).
+**Invariants:** #1 every row has an owner · #2 RLS `owner_id = current_setting('app.owner_id', true)::uuid`.
+**Relies on:** [ADR 0010](../adr/0010-neon-postgres-and-better-auth.md) (Neon Postgres + Better Auth), `profiles` (D4.1), RLS (D4.3).
 **Tests:** unit test for the session helper; integration test creating two users and asserting cross-read
 returns 0 rows. Manual: sign in, sign out, deep-link while signed out.
 

@@ -23,21 +23,21 @@ Designs do not fail in one dramatic moment. They erode:
 
 Cheap ones run on every push; slow ones run nightly.
 
-| #   | Rule                                          | Check                                                                                                                       | Tool                             | When       | Failure looks like                                  |
-| --- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------- | --------------------------------------------------- |
-| F1  | Modules only import downward                  | import graph matches the allowed matrix (D3)                                                                                | **dependency-cruiser**           | every push | "`delivery` may not import `ledger`"                |
-| F2  | Only `ledger` touches `applications`          | forbidden-import rule per module on `db/schema` and raw SQL                                                                 | dependency-cruiser + grep        | every push | "raw SQL outside its owning module"                 |
-| F3  | No secrets in the repo                        | secret scan                                                                                                                 | gitleaks                         | every push | "possible credential in `src/...`"                  |
-| F4  | Only permissive licences                      | licence list diff                                                                                                           | `pnpm licenses list` + allowlist | every push | "GPL-3.0 dependency added"                          |
-| F5  | The service-role key never reaches the client | grep the production build output for the env **name** and the key prefix                                                    | build script                     | every push | "`SUPABASE_SERVICE_ROLE` appears in a client chunk" |
-| F6  | Every state transition has a test             | coverage of `ledger/transitions` and `planning/states`                                                                      | vitest coverage threshold        | every push | "transition matrix 18/25 covered"                   |
-| F7  | RLS actually blocks cross-user access         | two users, cross-read and cross-write must affect 0 rows                                                                    | integration suite                | nightly    | "user A read 1 row belonging to B"                  |
-| F8  | Schema invariants hold                        | attempt each forbidden insert from D4.3 and assert it fails                                                                 | integration suite                | nightly    | "inserting stage='hired' succeeded"                 |
-| F9  | Replays create nothing                        | enqueue the same `message_id` 10×                                                                                           | integration suite                | nightly    | "2 applications for one message"                    |
-| F10 | The due list stays fast                       | seed 10× data, assert query < 100 ms                                                                                        | integration suite                | nightly    | "due query 340 ms at 10× rows"                      |
-| F11 | Derived data does not drift                   | recompute `last_activity_at` from events, compare                                                                           | reconciliation job               | nightly    | "3 rows differ from their events"                   |
-| F12 | Migrations are additive                       | diff the new schema against the previous; fail on `DROP COLUMN`, `RENAME`, or type change without an expand/contract marker | script over generated SQL        | every push | "destructive change without a marker"               |
-| F13 | The design docs still match the ADRs          | every ADR's decision appears in the design pack                                                                             | manual, at review                | quarterly  | —                                                   |
+| #   | Rule                                              | Check                                                                                                                       | Tool                             | When       | Failure looks like                                                 |
+| --- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---------- | ------------------------------------------------------------------ |
+| F1  | Modules only import downward                      | import graph matches the allowed matrix (D3)                                                                                | **dependency-cruiser**           | every push | "`delivery` may not import `ledger`"                               |
+| F2  | Only `ledger` touches `applications`              | forbidden-import rule per module on `db/schema` and raw SQL                                                                 | dependency-cruiser + grep        | every push | "raw SQL outside its owning module"                                |
+| F3  | No secrets in the repo                            | secret scan                                                                                                                 | gitleaks                         | every push | "possible credential in `src/...`"                                 |
+| F4  | Only permissive licences                          | licence list diff                                                                                                           | `pnpm licenses list` + allowlist | every push | "GPL-3.0 dependency added"                                         |
+| F5  | Privileged DB/auth secrets never reach the client | grep the production build output for the env **names** and secret prefixes                                                  | build script                     | every push | "`DATABASE_URL` or `BETTER_AUTH_SECRET` appears in a client chunk" |
+| F6  | Every state transition has a test                 | coverage of `ledger/transitions` and `planning/states`                                                                      | vitest coverage threshold        | every push | "transition matrix 18/25 covered"                                  |
+| F7  | RLS actually blocks cross-user access             | two users, cross-read and cross-write must affect 0 rows                                                                    | integration suite                | nightly    | "user A read 1 row belonging to B"                                 |
+| F8  | Schema invariants hold                            | attempt each forbidden insert from D4.3 and assert it fails                                                                 | integration suite                | nightly    | "inserting stage='hired' succeeded"                                |
+| F9  | Replays create nothing                            | enqueue the same `message_id` 10×                                                                                           | integration suite                | nightly    | "2 applications for one message"                                   |
+| F10 | The due list stays fast                           | seed 10× data, assert query < 100 ms                                                                                        | integration suite                | nightly    | "due query 340 ms at 10× rows"                                     |
+| F11 | Derived data does not drift                       | recompute `last_activity_at` from events, compare                                                                           | reconciliation job               | nightly    | "3 rows differ from their events"                                  |
+| F12 | Migrations are additive                           | diff the new schema against the previous; fail on `DROP COLUMN`, `RENAME`, or type change without an expand/contract marker | script over generated SQL        | every push | "destructive change without a marker"                              |
+| F13 | The design docs still match the ADRs              | every ADR's decision appears in the design pack                                                                             | manual, at review                | quarterly  | —                                                                  |
 
 **F11 runs in production, not in CI** — it is the reconciliation from D4.4, and it is the only check
 that can see real drift.
@@ -108,10 +108,10 @@ file is worse than none, because it teaches the wrong pattern with authority.
 | **Nightly (production job)** | F11 reconciliation, export, retention purge                             | seconds     |
 | **Quarterly**                | F13 document review, rules file review                                  | 30 minutes  |
 
-**The integration suite runs against the real Supabase project with a dedicated test user**, cleaning
-up after itself. A second project would be cleaner but the free tier allows only two, and one is
-already a disposable spike. The test user is the pragmatic compromise, and it is why F7 asserts
-`0 rows affected` rather than trusting the code.
+**The integration suite runs against a dedicated Neon test branch (or isolated test users)**,
+cleaning up after itself. Neon's free tier offers multiple projects and copy-on-write branches
+(ADR 0010), so test isolation does not compete with the production project slot. F7 still asserts
+`0 rows affected` across two users rather than trusting application code alone.
 
 ## 5. When we look at this again
 

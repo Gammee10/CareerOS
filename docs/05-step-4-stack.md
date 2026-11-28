@@ -33,11 +33,12 @@ Python's advantage is data exploration, and we are not doing data exploration in
 
 | Layer           | Choice                                         | Why                                                                                          |
 | --------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Framework       | **Next.js 15 (App Router), TypeScript strict** | Vercel-native; API routes and UI in one deployable                                           |
+| Framework       | **Next.js 16 (App Router), TypeScript strict** | Vercel-native; API routes and UI in one deployable                                           |
 | Styling / UI    | **Tailwind CSS + shadcn/ui**                   | Components are copied in, not depended on — borrow, don't build                              |
+| Database        | **Neon Serverless Postgres (`eu-west-1`)**     | Many free-tier projects, no 7-day pause, co-located with Vercel `dub1` (ADR 0010)            |
 | Database access | **Drizzle ORM + `postgres.js`**                | Typed schema, SQL-close, raw escape hatch for `SKIP LOCKED`; lighter cold starts than Prisma |
 | Validation      | **Zod**                                        | One schema for forms, API input, and parsed email output                                     |
-| Auth            | **Supabase Auth via `@supabase/ssr`**          | Already decided in Step 3; `auth.uid()` becomes `owner_id`                                   |
+| Auth            | **Better Auth (`better-auth`)**                | Self-hosted in Next.js, Drizzle adapter, magic links via Gmail SMTP (ADR 0010)               |
 | Inbound email   | **`imapflow` + `mailparser`**                  | Mature, handles TLS, search and MIME correctly                                               |
 | Outbound email  | **`nodemailer`**                               | Gmail SMTP with an app password                                                              |
 | Date/time       | **Luxon**                                      | IANA-zone arithmetic that Spike 4 proved we need; no hand-rolled DST logic                   |
