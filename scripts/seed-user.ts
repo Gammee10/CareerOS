@@ -3,7 +3,8 @@ import net from 'node:net';
 import postgres from 'postgres';
 
 async function main(): Promise<void> {
-  const email = process.argv[2]?.trim().toLowerCase();
+  const rawArg = process.argv.slice(2).find((arg) => arg !== '--');
+  const email = rawArg?.trim().toLowerCase();
   if (!email || !email.includes('@')) {
     throw new Error('Usage: pnpm db:seed -- <email>');
   }

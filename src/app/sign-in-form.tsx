@@ -25,7 +25,11 @@ export function SignInForm() {
       const response = await fetch('/api/auth/sign-in/magic-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmed, callbackURL: '/due' }),
+        body: JSON.stringify({
+          email: trimmed,
+          callbackURL: '/due',
+          errorCallbackURL: '/',
+        }),
       });
 
       if (response.status >= 500) {

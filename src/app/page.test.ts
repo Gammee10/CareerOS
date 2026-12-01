@@ -55,4 +55,14 @@ describe('HomePage (/)', () => {
     await expect(HomePage()).rejects.toMatchObject({ location: '/due' });
     expect(redirectMock).toHaveBeenCalledWith('/due');
   });
+
+  it('shows a generic error message when redirected with an invalid or expired link error', async () => {
+    getSessionMock.mockResolvedValue(null);
+
+    const element = await HomePage({ searchParams: Promise.resolve({ error: 'INVALID_TOKEN' }) });
+    const html = renderToStaticMarkup(element);
+
+    expect(html).toContain('invalid or has expired');
+    expect(html).not.toContain('new_user_signup_disabled');
+  });
 });

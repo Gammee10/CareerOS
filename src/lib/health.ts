@@ -4,8 +4,8 @@
  */
 
 export interface HealthRow {
-  /** The database's own clock. */
-  now: Date;
+  /** The database's own clock (`Date` or Postgres `timestamptz` string). */
+  now: Date | string;
   /** The database name, as Postgres reports it. */
   database: string;
 }
@@ -29,7 +29,8 @@ export function buildHealthPayload(
   checkedAt: Date,
   commit: string | null = null,
 ): HealthPayload {
-  if (!(row.now instanceof Date) || Number.isNaN(row.now.getTime())) {
+  const now = row.now instanceof Date ? row.now : new Date(row.now);
+  if (Number.isNaN(now.getTime())) {
     throw new TypeError('health: database returned an invalid timestamp');
   }
   if (typeof row.database !== 'string' || row.database.length === 0) {
@@ -39,7 +40,7 @@ export function buildHealthPayload(
   return {
     ok: true,
     database: row.database,
-    databaseTime: row.now.toISOString(),
+    databaseTime: now.toISOString(),
     checkedAt: checkedAt.toISOString(),
     commit,
   };
