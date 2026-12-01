@@ -1,8 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  // Nothing configured yet, deliberately. The walking skeleton needs a default Next app and nothing
-  // more; options get added when a requirement demands them, not before.
+  // Keep `next dev` from rewriting AGENTS.md on every startup.
+  agentRules: false,
   reactStrictMode: true,
 };
 
