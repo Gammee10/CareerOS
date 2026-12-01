@@ -76,15 +76,21 @@ one in by hand.
   logged — it is never assigned to "the only user in the system".
 - Given a message the parser cannot read confidently, then it is stored with status `needs_review`
   and no application is created.
-- Given one run, then it processes a bounded number of messages and records a `job_runs` row.
+- Given a burst of messages, then one run fetches and processes at most a bounded batch (max **10**
+  messages, stopping early if approaching the function time budget), committing each message and
+  advancing `mailbox_cursors.last_uid` individually, and records a `job_runs` row.
+- Given a failure or timeout mid-batch (e.g., message #3 fails), then messages #1–#2 remain
+  committed with the UID watermark at #2, and the next run resumes from #3 with zero duplicates.
 
 **Out of scope:** retries and leases (V4), the Review screen (V5), stage transitions from follow-up
 email (V8), attachments, HTML rendering.
 **Invariants:** #6 unique `message_id` · #7 one application per email · #8 status enum.
-**Relies on:** ADR 0001 (IMAP ingestion), ADR 0005 (queue table), Spike 3's parser (rules only —
-the spike code is not reused).
+**Relies on:** ADR 0001 (IMAP ingestion), ADR 0005 (queue table), D4.1 (`mailbox_cursors`), D4.6
+(per-message commits), Spike 3's parser (rules only — the spike code is not reused).
 **Tests:** parser unit tests over a small corpus per template; ingest integration against a fake
-mailbox adapter; replay test (same message 10× → one application). The real IMAP path is a nightly test.
+mailbox adapter; replay test (same message 10× → one application); partial-batch failure test
+(fail on #3 of 5 → #1–#2 stay committed, next run finishes #3–#5 with 0 duplicates); `UIDVALIDITY`
+reset test. The real IMAP path is a nightly test.
 
 **Notes.** Two or three sender templates only. Everything else goes to `needs_review` — that is the
 design working, not failing.
@@ -108,12 +114,15 @@ I am asleep.
   in a later slice).
 - Given a run is still in flight when the next trigger arrives, then the second run claims only what
   is free — no message is processed twice.
+- Given a burst exceeding the per-run batch cap or time budget, then the run commits completed
+  messages up to the limit and exits cleanly so the next scheduled trigger resumes from the
+  persisted `mailbox_cursors.last_uid` watermark.
 
 **Out of scope:** the `/status` page, digest scheduling, alerting.
 **Invariants:** #13 attempts ≤ 3 · the lease semantics (D4.2).
-**Relies on:** ADR 0002 (serverless trigger), D6 (`job_runs`, kill switches).
-**Tests:** 401 without token; kill switch reads nothing; retry/dead-letter; lease reclaim; freshness
-calculation with a clock shift.
+**Relies on:** ADR 0002 (serverless trigger), D4.6 (bounded batch + per-message commits), D6 (`job_runs`, kill switches).
+**Tests:** 401 without token; kill switch reads nothing; retry/dead-letter; lease reclaim; time-budget
+cutoff leaves remaining messages for next run; freshness calculation with a clock shift.
 
 ---
 

@@ -27,12 +27,26 @@ _"did this happen, and may I try again?"_
 
 ## 3. Operations, phase by phase
 
+### Fetch from Gmail (IMAP) into `inbound`
+
+- **Bounded batch + time budget:** Read `mailbox_cursors` (`uid_validity`, `last_uid`) for `INBOX`
+  (resetting `last_uid = 0` if `UIDVALIDITY` changed). Fetch at most **10 messages** with
+  `UID > last_uid` in ascending UID order, and stop early if elapsed function time crosses the
+  time-budget guard (e.g., 40 s of the 60 s Vercel timeout). Leftover mail waits for the next run.
+- **Commit per message (never one batch transaction):** For each fetched message, run one short
+  transaction that inserts into `inbound` (`ON CONFLICT (message_id) DO NOTHING`) and updates
+  `mailbox_cursors.last_uid = GREATEST(last_uid, uid)`.
+
+**Crash or timeout at message 8 of 15:** messages 1–7 stay committed in `inbound` with `last_uid`
+at message 7; the next run resumes at message 8. If a crash happens after a `UIDVALIDITY` reset or
+re-delivery, `inbound.message_id` (`unique`) absorbs duplicates.
+
 ### Ingest one email
 
 | Phase | Action                                                                                                            | Transaction?       |
 | ----- | ----------------------------------------------------------------------------------------------------------------- | ------------------ |
 | 1     | Claim the `inbound` row: status `processing`, lease 60 s, `attempts + 1`                                          | ✅ one statement   |
-| 2     | IMAP fetch (already done earlier, at insert time) → parse → decide confidence                                     | ❌ outside         |
+| 2     | IMAP fetch (already committed per message above) → parse → decide confidence                                      | ❌ outside         |
 | 3     | Insert or update the application, write the event, set `last_activity_at`, mark `inbound` `done` / `needs_review` | ✅ one transaction |
 
 **Crash between 1 and 3:** the lease expires, another run claims it, `attempts` becomes 2, and the
