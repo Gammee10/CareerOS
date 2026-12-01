@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { ConfigError, parseConfig } from './env';
+import { authEnv, ConfigError, parseConfig } from './env';
 
 const valid = {
   DATABASE_URL:
     'postgresql://user:pw@ep-example-pooler.eu-west-1.aws.neon.tech/neondb?sslmode=require',
+  BETTER_AUTH_SECRET: 'b'.repeat(32),
+  BETTER_AUTH_URL: 'http://localhost:3000',
   MAIL_IMAP_USER: 'careeros@example.com',
   MAIL_IMAP_PASSWORD: 'imap-app-password',
   MAIL_SMTP_USER: 'careeros@example.com',
@@ -58,5 +60,43 @@ describe('parseConfig', () => {
     expect(paused.server.INGEST_PAUSED).toBe('true');
 
     expect(() => parseConfig({ ...valid, INGEST_PAUSED: 'yes' })).toThrow(/INGEST_PAUSED/);
+  });
+
+  it('refuses a BETTER_AUTH_SECRET shorter than 32 characters', () => {
+    expect(() => parseConfig({ ...valid, BETTER_AUTH_SECRET: 'too-short' })).toThrow(/32/);
+  });
+
+  it('refuses a BETTER_AUTH_URL that is not a valid URL', () => {
+    expect(() => parseConfig({ ...valid, BETTER_AUTH_URL: 'not-a-url' })).toThrow(/URL/i);
+  });
+});
+
+describe('authEnv', () => {
+  const originalSecret = process.env.BETTER_AUTH_SECRET;
+  const originalUrl = process.env.BETTER_AUTH_URL;
+
+  afterEach(() => {
+    if (originalSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = originalSecret;
+
+    if (originalUrl === undefined) delete process.env.BETTER_AUTH_URL;
+    else process.env.BETTER_AUTH_URL = originalUrl;
+  });
+
+  it('reads BETTER_AUTH_SECRET and BETTER_AUTH_URL without requiring mail or cron env vars', () => {
+    process.env.BETTER_AUTH_SECRET = 'c'.repeat(32);
+    process.env.BETTER_AUTH_URL = 'http://localhost:3000';
+
+    expect(authEnv()).toEqual({
+      secret: 'c'.repeat(32),
+      url: 'http://localhost:3000',
+    });
+  });
+
+  it('throws ConfigError when auth env vars are missing', () => {
+    delete process.env.BETTER_AUTH_SECRET;
+    delete process.env.BETTER_AUTH_URL;
+
+    expect(() => authEnv()).toThrow(ConfigError);
   });
 });

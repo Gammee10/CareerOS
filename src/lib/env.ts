@@ -21,6 +21,8 @@ const publicSchema = z.object({});
 /** Values that must never reach the browser or a log line. */
 const serverSchema = z.object({
   DATABASE_URL: z.string().min(1).startsWith('postgres', 'must be a postgres:// connection string'),
+  BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters — it signs sessions'),
+  BETTER_AUTH_URL: z.string().url('must be a full URL, e.g. http://localhost:3000'),
 
   MAIL_IMAP_USER: z.string().email('must be an email address'),
   MAIL_IMAP_PASSWORD: nonEmpty,
@@ -104,4 +106,38 @@ export function databaseUrl(): string {
     throw new ConfigError(formatIssues(result.error));
   }
   return result.data.DATABASE_URL;
+}
+
+const authSchema = z.object({
+  BETTER_AUTH_SECRET: z.string().min(32, 'must be at least 32 characters — it signs sessions'),
+  BETTER_AUTH_URL: z.string().url('must be a full URL, e.g. http://localhost:3000'),
+});
+
+/** Better Auth configuration alone so auth routes do not require cron/IMAP secrets. */
+export function authEnv(): { secret: string; url: string } {
+  const result = authSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new ConfigError(formatIssues(result.error));
+  }
+  return {
+    secret: result.data.BETTER_AUTH_SECRET,
+    url: result.data.BETTER_AUTH_URL,
+  };
+}
+
+const smtpSchema = z.object({
+  MAIL_SMTP_USER: z.string().email('must be an email address'),
+  MAIL_SMTP_PASSWORD: nonEmpty,
+});
+
+/** Outbound SMTP credentials alone for sending magic links and digests. */
+export function smtpEnv(): { user: string; password: string } {
+  const result = smtpSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new ConfigError(formatIssues(result.error));
+  }
+  return {
+    user: result.data.MAIL_SMTP_USER,
+    password: result.data.MAIL_SMTP_PASSWORD,
+  };
 }
