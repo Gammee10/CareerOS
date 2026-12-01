@@ -47,11 +47,15 @@ products of this type carry.
 
 ## Security controls that must exist before real data (Stage 7 gates)
 
-1. **Row-level security on every table**, policy `owner_id = auth.uid()`. The Supabase anon key is
-   public by design; without RLS, "authentication" is theatre.
+1. **Row-level security on every table**, policy
+   `owner_id = current_setting('app.owner_id', true)::uuid`, enforced on user paths via a
+   non-`BYPASSRLS` Postgres role and `SET LOCAL app.owner_id` (ADR 0010, D4.3). Without that
+   scoped role, Postgres owner connections bypass RLS.
 2. **The ingest endpoint requires a bearer secret.** It is a public URL that reads a mailbox — an
    unauthenticated version would let anyone trigger ingestion and, worse, learn from its responses.
-3. **Service-role key never reaches the browser.** Only the anon key ships to the client.
+3. **Privileged database credentials never reach the browser.** `DATABASE_URL` (the owner role used
+   by migrations and scheduled jobs) and all mail/auth secrets are strictly server-only; user-facing
+   queries run under the scoped non-owner role.
 4. **No email content in logs.** Subject lines and error messages are logs; bodies are not.
 5. **A retention job** that actually deletes raw bodies after 7 days and snippets after 30. A
    documented policy nobody enforces is a lie.
@@ -71,5 +75,5 @@ awkward after a dependency is load-bearing.
 
 - **Google can disable the mailbox**, taking ingestion and delivery with it (ADR 0001/0002). Nothing
   in our control prevents that; the mitigation is that the source emails still exist.
-- **Free hosting is not a contract.** Vercel's non-commercial clause and Supabase's no-backup policy
+- **Free hosting is not a contract.** Vercel's non-commercial clause and Neon's free-tier limits
   are terms we accept, not guarantees we receive.
