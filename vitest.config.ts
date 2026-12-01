@@ -13,6 +13,7 @@ export default defineConfig({
     // Pure functions first (parser, due logic, scheduling); integration tests against a real
     // database run in their own nightly job, not here.
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    exclude: ['**/*.integration.test.ts'],
     environment: 'node',
     globals: false,
   },

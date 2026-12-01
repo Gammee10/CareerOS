@@ -3,9 +3,8 @@
 **Your career search, organised.** Forward your application emails, and CareerOS tells you where each
 application stands and what you owe next — before a deadline slips past.
 
-> **Status: foundation in progress.** The design is complete (see [`docs/`](docs/README.md)); there is
-> no runnable app yet. This README describes the target state and is being made true one step at a
-> time. Anything not yet built is marked as such.
+> **Status: Slice V1 implemented (auth + empty `/due` list).** The design is complete (see [`docs/`](docs/README.md));
+> slices V2–V9 are being built one step at a time. Anything not yet built is marked as such.
 
 ## What it does
 
@@ -48,8 +47,10 @@ Architecture decisions live in [`docs/adr/`](docs/adr/); the reasoning is in
 ```
 AGENTS.md    the rules for working here — read before changing code
 docs/        design pack, ADRs, runbooks, stage-by-stage record
-src/         application code                        (arrives with the walking skeleton)
-scripts/     migrations and operator tools           (arrives with the walking skeleton)
+drizzle/     tracked SQL migrations and RLS policies
+src/         application code
+scripts/     migrations and operator tools (migrate, seed-user)
+tests/       database integration tests (run via pnpm test:integration)
 ```
 
 ## Requirements
@@ -63,12 +64,15 @@ scripts/     migrations and operator tools           (arrives with the walking s
 ## Commands
 
 ```
-pnpm install        # install dependencies
-pnpm typecheck      # tsc --noEmit
-pnpm lint           # eslint, zero warnings allowed
-pnpm format         # prettier --write
-pnpm test           # unit tests (vitest)
-pnpm verify         # all of the above, in order — run this before pushing
+pnpm install          # install dependencies
+pnpm db:migrate       # apply Drizzle migrations and RLS policies to DATABASE_URL
+pnpm db:seed -- <email> # register an allowed user + default profile
+pnpm typecheck        # tsc --noEmit
+pnpm lint             # eslint, zero warnings allowed
+pnpm format           # prettier --write
+pnpm test             # unit tests (vitest)
+pnpm test:integration # Neon Postgres RLS integration tests (uses .env.local)
+pnpm verify           # typecheck + lint + format check + unit tests — run before pushing
 ```
 
 Pre-commit hooks run `lint-staged` on the staged files only. Enable them once with:

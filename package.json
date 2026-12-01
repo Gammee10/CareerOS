@@ -18,6 +18,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:migrate": "node --env-file=.env.local --experimental-strip-types scripts/migrate.ts",
+    "db:seed": "node --env-file=.env.local --experimental-strip-types scripts/seed-user.ts",
     "verify": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test"
   },
   "lint-staged": {
@@ -32,8 +35,10 @@
   "devDependencies": {
     "@eslint/js": "^9.38.0",
     "@types/node": "^22.18.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "drizzle-kit": "^0.31.11",
     "eslint": "^9.38.0",
     "globals": "^16.5.0",
     "lint-staged": "^16.2.0",
@@ -43,7 +48,10 @@
     "vitest": "^3.2.0"
   },
   "dependencies": {
+    "better-auth": "^1.7.29",
+    "drizzle-orm": "^0.45.4",
     "next": "^16.4.6",
+    "nodemailer": "^10.6.2",
     "postgres": "^3.4.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

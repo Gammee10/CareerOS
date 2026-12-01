@@ -34,6 +34,16 @@ describe('buildHealthPayload', () => {
     expect(payload.databaseTime).not.toBe(payload.checkedAt);
   });
 
+  it('accepts a Postgres timestamptz string when the driver returns text', () => {
+    const payload = buildHealthPayload(
+      { now: '2026-12-01 23:14:02.102383+00', database: 'neondb' },
+      checkedAt,
+    );
+
+    expect(payload.database).toBe('neondb');
+    expect(payload.databaseTime).toBe('2026-12-01T23:14:02.102Z');
+  });
+
   it('rejects a row without a usable timestamp', () => {
     expect(() =>
       buildHealthPayload({ now: new Date('nonsense'), database: 'postgres' }, checkedAt),
