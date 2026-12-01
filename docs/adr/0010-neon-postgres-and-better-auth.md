@@ -48,3 +48,8 @@ Stages 5 and 6 originally chose Supabase (free tier) for Postgres, magic-link Au
 
 - Free-tier limits on Neon (storage, compute hours, or project count) or Better Auth maintenance change materially.
 - Multi-user growth or a custom domain makes transactional email (e.g. Resend) and dedicated object storage (e.g. R2/S3) worthwhile — both swap behind existing module/adapter boundaries.
+
+## Implementation note — Slice V1 (2026-12-02)
+
+- **Role switching inside `withOwner()`:** Rather than managing a separate login password/connection string in Vercel, migration `drizzle/0001_rls_policies.sql` creates a `NOLOGIN NOBYPASSRLS` role `careeros_app` granted to `current_user`. `withOwner()` (`src/lib/db.ts`) executes `SET LOCAL ROLE careeros_app`, `SET LOCAL statement_timeout = '5s'`, and `set_config('app.owner_id', ownerId, true)` inside the transaction.
+- **No open sign-up:** Better Auth's `magicLink` plugin runs with `disableSignUp: true`, and `sendMagicLink` (`src/lib/auth.ts`) silently no-ops for unregistered addresses while `/` still shows `"Check your email"` — preventing both account enumeration and unsolicited SMTP sends. Allowed users are seeded via `pnpm db:seed -- <email>` (`scripts/seed-user.ts`).

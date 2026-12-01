@@ -31,21 +31,25 @@ OpenAPI document would be generated _from_.
 
 ## 3. The route surface
 
-Eleven routes. Three are machine-triggered and carry a bearer secret; the rest require a session.
+Machine endpoints carry a bearer secret; user routes require a session (except `/` when signed out,
+`/api/auth/[...all]`, and `/api/health`).
 
-| Route                | Method   | Auth       | Idempotent by design?               | Calls                        |
-| -------------------- | -------- | ---------- | ----------------------------------- | ---------------------------- |
-| `/api/ingest`        | POST     | **bearer** | yes — per message                   | `intake.ingest()`            |
-| `/api/digest`        | POST     | **bearer** | yes — per week                      | `delivery.sendIfDue()`       |
-| `/api/export`        | POST     | **bearer** | yes — per night                     | operator export              |
-| `/`                  | GET      | session    | —                                   | `planning.listDue()`         |
-| `/review`            | GET      | session    | —                                   | `intake.listReview()`        |
-| `/review/[id]`       | POST     | session    | yes — conditional update            | `intake.resolveReview()`     |
-| `/applications`      | GET      | session    | —                                   | `ledger.list()`              |
-| `/applications`      | POST     | session    | no — intentional duplicates allowed | `ledger.create()`            |
-| `/applications/[id]` | PATCH    | session    | yes — same value is a no-op         | `ledger.update()`            |
-| `/due/[id]`          | POST     | session    | yes — conditional update            | `planning.complete/snooze()` |
-| `/settings`          | GET/POST | session    | yes — same value is a no-op         | `profiles`                   |
+| Route                | Method   | Auth           | Idempotent by design?               | Calls                                           |
+| -------------------- | -------- | -------------- | ----------------------------------- | ----------------------------------------------- |
+| `/api/health`        | GET      | public         | yes — read-only                     | `db` clock + commit check                       |
+| `/api/auth/[...all]` | GET/POST | public         | yes — token-verified                | Better Auth (magic links, sessions, sign-out)   |
+| `/api/ingest`        | POST     | **bearer**     | yes — per message                   | `intake.ingest()`                               |
+| `/api/digest`        | POST     | **bearer**     | yes — per week                      | `delivery.sendIfDue()`                          |
+| `/api/export`        | POST     | **bearer**     | yes — per night                     | operator export                                 |
+| `/`                  | GET      | public/session | —                                   | Sign-in form (redirects to `/due` if signed in) |
+| `/due`               | GET      | session        | —                                   | `planning.listDue()` (empty state in V1)        |
+| `/review`            | GET      | session        | —                                   | `intake.listReview()`                           |
+| `/review/[id]`       | POST     | session        | yes — conditional update            | `intake.resolveReview()`                        |
+| `/applications`      | GET      | session        | —                                   | `ledger.list()`                                 |
+| `/applications`      | POST     | session        | no — intentional duplicates allowed | `ledger.create()`                               |
+| `/applications/[id]` | PATCH    | session        | yes — same value is a no-op         | `ledger.update()`                               |
+| `/due/[id]`          | POST     | session        | yes — conditional update            | `planning.complete/snooze()`                    |
+| `/settings`          | GET/POST | session        | yes — same value is a no-op         | `profiles`                                      |
 
 **Most user routes are naturally idempotent**, because the module doors use conditional updates
 (D4.5). That is why there are no idempotency keys in the wire protocol: a double-click lands on
