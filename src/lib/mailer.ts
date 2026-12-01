@@ -67,9 +67,13 @@ export async function sendMagicLinkEmail(
   input: { email: string; url: string; fromAddress?: string },
   transportOverride?: MailTransport,
 ): Promise<void> {
-  const smtp = input.fromAddress && transportOverride ? null : smtpEnv();
-  const from = input.fromAddress ?? smtp?.user;
-  const transport = transportOverride ?? createGmailTransport(smtp!.user, smtp!.password);
+  let from = input.fromAddress;
+  let transport = transportOverride;
+  if (!from || !transport) {
+    const smtp = smtpEnv();
+    from ??= smtp.user;
+    transport ??= createGmailTransport(smtp.user, smtp.password);
+  }
 
   const message: MailMessage = {
     ...buildMagicLinkMessage(input.email, input.url),

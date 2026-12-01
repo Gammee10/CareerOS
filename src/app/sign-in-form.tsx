@@ -45,6 +45,14 @@ export function SignInForm() {
         return;
       }
 
+      if (response.status === 429) {
+        setState({
+          status: 'error',
+          message: 'Too many sign-in requests. Please wait a minute and try again.',
+        });
+        return;
+      }
+
       // Always show the same confirmation message so the form never leaks account existence.
       setState({ status: 'sent' });
     } catch {
