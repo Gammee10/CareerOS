@@ -12,15 +12,14 @@ import { z } from 'zod';
 
 const nonEmpty = z.string().min(1, 'must not be empty');
 
-/** Values that are safe to expose to the browser (Next.js inlines `NEXT_PUBLIC_*`). */
-const publicSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url('must be a full URL, e.g. https://xyz.supabase.co'),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: nonEmpty,
-});
+/**
+ * Values that are safe to expose to the browser (Next.js inlines `NEXT_PUBLIC_*`).
+ * Kept as a separate schema so server secrets cannot leak into client code by type.
+ */
+const publicSchema = z.object({});
 
 /** Values that must never reach the browser or a log line. */
 const serverSchema = z.object({
-  SUPABASE_SERVICE_ROLE_KEY: nonEmpty,
   DATABASE_URL: z.string().min(1).startsWith('postgres', 'must be a postgres:// connection string'),
 
   MAIL_IMAP_USER: z.string().email('must be an email address'),

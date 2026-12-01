@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ConfigError, parseConfig } from './env';
 
 const valid = {
-  NEXT_PUBLIC_SUPABASE_URL: 'https://abcdefgh.supabase.co',
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key',
-  SUPABASE_SERVICE_ROLE_KEY: 'service-role-key',
-  DATABASE_URL: 'postgresql://postgres.abc:pw@aws-0-eu-west-1.pooler.supabase.com:5432/postgres',
+  DATABASE_URL:
+    'postgresql://user:pw@ep-example-pooler.eu-west-1.aws.neon.tech/neondb?sslmode=require',
   MAIL_IMAP_USER: 'careeros@example.com',
   MAIL_IMAP_PASSWORD: 'imap-app-password',
   MAIL_SMTP_USER: 'careeros@example.com',
@@ -17,7 +15,8 @@ const valid = {
 describe('parseConfig', () => {
   it('accepts a complete, valid environment', () => {
     const { public: pub, server } = parseConfig(valid);
-    expect(pub.NEXT_PUBLIC_SUPABASE_URL).toBe('https://abcdefgh.supabase.co');
+    expect(pub).toEqual({});
+    expect(server.DATABASE_URL).toBe(valid.DATABASE_URL);
     expect(server.MAIL_IMAP_USER).toBe('careeros@example.com');
   });
 
@@ -45,9 +44,9 @@ describe('parseConfig', () => {
     expect(() => parseConfig({ ...valid, DATABASE_URL: 'mysql://nope' })).toThrow(/postgres:\/\//);
   });
 
-  it('refuses a Supabase URL that is not a URL', () => {
-    expect(() => parseConfig({ ...valid, NEXT_PUBLIC_SUPABASE_URL: 'supabase' })).toThrow(
-      /full URL/,
+  it('refuses a mail user that is not an email address', () => {
+    expect(() => parseConfig({ ...valid, MAIL_SMTP_USER: 'not-an-email' })).toThrow(
+      /email address/,
     );
   });
 

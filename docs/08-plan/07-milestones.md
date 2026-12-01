@@ -69,7 +69,9 @@ cannot be automated yet.
 2. At least **2 of the 3 still active in week 4** — the Stage 2 success metric, scaled down.
 3. Onboarding took **under 15 minutes per person**, measured, because that number is the real ceiling
    on growth.
-4. No cross-user data exposure — the RLS test extended to the real users.
+4. No cross-user data exposure — Postgres RLS enforced via the non-`BYPASSRLS` app role and
+   `SET LOCAL app.owner_id` inside `withOwner()` ([ADR 0010](../adr/0010-neon-postgres-and-better-auth.md),
+   [D4.3](../06-design/d4-3-invariants.md)), verified across the real users.
 
 **Decision at M3:** is this worth other people's time? If 2 of 3 churn in week one, the answer is not
 "more features" — it is that the pain is not strong enough outside the owner.
