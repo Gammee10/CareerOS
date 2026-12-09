@@ -7,8 +7,9 @@ import {
   type CreateApplicationInput,
 } from './dedupe';
 
-export const DEFAULT_PAGE_SIZE = 50;
-export const MAX_PAGE_SIZE = 100;
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, normalizePagination } from './pagination';
+
+export { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE };
 
 export type ApplicationStage = 'applied' | 'interviewing' | 'offer' | 'rejected' | 'withdrawn';
 export type ApplicationSource = 'manual' | 'email';
@@ -163,12 +164,7 @@ export async function list(
   ownerId: string,
   options: { page?: number; pageSize?: number } = {},
 ): Promise<ListApplicationsResult> {
-  const pageSize = Math.min(
-    MAX_PAGE_SIZE,
-    Math.max(1, Math.trunc(options.pageSize ?? DEFAULT_PAGE_SIZE)),
-  );
-  const page = Math.max(1, Math.trunc(options.page ?? 1));
-  const offset = (page - 1) * pageSize;
+  const { page, pageSize, offset } = normalizePagination(options);
 
   return withOwner(ownerId, async (tx) => {
     const countRows = await tx<{ total: number }[]>`

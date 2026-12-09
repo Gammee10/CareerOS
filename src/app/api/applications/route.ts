@@ -3,15 +3,9 @@ import { logError } from '@/lib/log';
 import { requireSession } from '@/lib/session';
 import { create, list } from '@/modules/ledger';
 import type { CreateApplicationInput } from '@/modules/ledger/dedupe';
+import { parsePageParam } from '@/modules/ledger/pagination';
 
 export const dynamic = 'force-dynamic';
-
-function parsePageParam(raw: string | null): number | undefined {
-  if (!raw) return undefined;
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1) return undefined;
-  return parsed;
-}
 
 function errorResponse(eventName: string, cause: unknown): Response {
   if (cause instanceof AppError) {

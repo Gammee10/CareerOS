@@ -53,6 +53,23 @@ describe('/api/applications', () => {
       expect(listMock).toHaveBeenCalledWith(ownerId, { page: 2 });
       expect(body.page).toBe(2);
     });
+
+    it('falls back to default pagination when ?page is non-numeric or overflows safe bounds', async () => {
+      requireSessionMock.mockResolvedValue({ userId: ownerId, email: 'owner@example.com' });
+      listMock.mockResolvedValue({
+        items: [],
+        page: 1,
+        pageSize: 50,
+        totalCount: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      });
+
+      const response = await GET(new Request('http://localhost:3000/api/applications?page=1e25'));
+
+      expect(response.status).toBe(200);
+      expect(listMock).toHaveBeenCalledWith(ownerId, {});
+    });
   });
 
   describe('POST', () => {

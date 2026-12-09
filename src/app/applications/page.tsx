@@ -5,17 +5,11 @@ import { redirect } from 'next/navigation';
 import { SignOutButton } from '@/app/due/sign-out-button';
 import { getSession } from '@/lib/session';
 import { list } from '@/modules/ledger';
+import { parsePageParam } from '@/modules/ledger/pagination';
 
 import { AddApplicationForm } from './add-application-form';
 
 export const dynamic = 'force-dynamic';
-
-function parsePageParam(raw: string | undefined): number {
-  if (!raw) return 1;
-  const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1) return 1;
-  return parsed;
-}
 
 export default async function ApplicationsPage({
   searchParams,
@@ -28,7 +22,7 @@ export default async function ApplicationsPage({
   }
 
   const params = searchParams ? await searchParams : undefined;
-  const page = parsePageParam(params?.page);
+  const page = parsePageParam(params?.page) ?? 1;
   const result = await list(session.userId, { page });
   const totalPages = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
   if (result.totalCount > 0 && page > totalPages) {
