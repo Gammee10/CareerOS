@@ -1,10 +1,14 @@
-import { withOwner } from '@/lib/db';
+import type { z } from 'zod';
+
+import { withOwner, type Sql } from '@/lib/db';
 import { AppError, internalError } from '@/lib/errors';
 
 import {
   createApplicationInputSchema,
+  createEmailApplicationInputSchema,
   normalizeDedupeKey,
   type CreateApplicationInput,
+  type CreateEmailApplicationInput,
 } from './dedupe';
 
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, normalizePagination } from './pagination';
@@ -35,6 +39,38 @@ export interface ListApplicationsResult {
   totalCount: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
+}
+
+export type CreateFromEmailResult =
+  { status: 'created'; application: ApplicationRecord } | { status: 'duplicate' };
+
+function parseOrThrow<T>(schema: z.ZodType<T>, rawInput: unknown): T {
+  const parsed = schema.safeParse(rawInput);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    const field = firstIssue?.path.join('.') || undefined;
+    throw new AppError('invalid_input', firstIssue?.message ?? 'Invalid application input.', {
+      ...(field ? { field } : {}),
+    });
+  }
+  return parsed.data;
+}
+
+async function insertCreatedEvent(
+  tx: Sql,
+  ownerId: string,
+  applicationId: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await tx`
+    insert into public.events (owner_id, application_id, type, payload)
+    values (
+      ${ownerId}::uuid,
+      ${applicationId}::uuid,
+      'created',
+      ${JSON.stringify(payload)}::jsonb
+    )
+  `;
 }
 
 interface RawApplicationRow {
@@ -79,16 +115,7 @@ export async function create(
   ownerId: string,
   rawInput: CreateApplicationInput,
 ): Promise<ApplicationRecord> {
-  const parsed = createApplicationInputSchema.safeParse(rawInput);
-  if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0];
-    const field = firstIssue?.path.join('.') || undefined;
-    throw new AppError('invalid_input', firstIssue?.message ?? 'Invalid application input.', {
-      ...(field ? { field } : {}),
-    });
-  }
-
-  const { company, role, confirmDuplicate } = parsed.data;
+  const { company, role, confirmDuplicate } = parseOrThrow(createApplicationInputSchema, rawInput);
   const dedupeKey = normalizeDedupeKey(company, role);
 
   return withOwner(ownerId, async (tx) => {
@@ -145,18 +172,77 @@ export async function create(
       throw internalError('Failed to create application.');
     }
 
-    await tx`
-      insert into public.events (owner_id, application_id, type, payload)
-      values (
-        ${ownerId}::uuid,
-        ${created.id}::uuid,
-        'created',
-        ${JSON.stringify({ source: 'manual', stage: 'applied' })}::jsonb
-      )
-    `;
+    await insertCreatedEvent(tx, ownerId, created.id, { source: 'manual', stage: 'applied' });
 
     return mapApplicationRow(created);
   });
+}
+
+/**
+ * Record an email-sourced application inside the caller's transaction (or a new `withOwner` tx),
+ * writing one `'created'` event atomically or returning `{ status: 'duplicate' }` if already tracked.
+ */
+export async function createFromEmail(
+  ownerId: string,
+  rawInput: CreateEmailApplicationInput,
+  externalTx?: Sql,
+): Promise<CreateFromEmailResult> {
+  const { company, role, stage, appliedAt, inboundId } = parseOrThrow(
+    createEmailApplicationInputSchema,
+    rawInput,
+  );
+  const dedupeKey = normalizeDedupeKey(company, role);
+
+  const run = async (tx: Sql): Promise<CreateFromEmailResult> => {
+    const inserted = await tx<RawApplicationRow[]>`
+      insert into public.applications (
+        owner_id,
+        company,
+        role,
+        stage,
+        source,
+        dedupe_key,
+        applied_at
+      )
+      values (
+        ${ownerId}::uuid,
+        ${company},
+        ${role},
+        ${stage},
+        'email',
+        ${dedupeKey},
+        ${appliedAt}
+      )
+      on conflict (owner_id, dedupe_key) where source = 'email' do nothing
+      returning
+        id,
+        owner_id as "ownerId",
+        company,
+        role,
+        stage,
+        source,
+        dedupe_key as "dedupeKey",
+        applied_at as "appliedAt",
+        last_activity_at as "lastActivityAt",
+        created_at as "createdAt",
+        updated_at as "updatedAt"
+    `;
+
+    const created = inserted[0];
+    if (!created) {
+      return { status: 'duplicate' };
+    }
+
+    await insertCreatedEvent(tx, ownerId, created.id, {
+      source: 'email',
+      stage,
+      inboundId,
+    });
+
+    return { status: 'created', application: mapApplicationRow(created) };
+  };
+
+  return externalTx ? run(externalTx) : withOwner(ownerId, run);
 }
 
 /** List an owner's applications ordered by recent activity, paginated cleanly past 100 rows. */
