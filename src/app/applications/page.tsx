@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/app-shell';
 import { StageBadge } from '@/components/stage-badge';
 import { cardStyles, secondaryButtonStyles } from '@/components/ui';
+import { withOwner } from '@/lib/db';
+import { optionalImapUser } from '@/lib/env';
 import { getSession } from '@/lib/session';
 import { list } from '@/modules/ledger';
 import { parsePageParam } from '@/modules/ledger/pagination';
@@ -12,6 +14,14 @@ import { parsePageParam } from '@/modules/ledger/pagination';
 import { AddApplicationForm } from './add-application-form';
 
 export const dynamic = 'force-dynamic';
+
+function buildForwardingAddress(plusCode: string | null): string | null {
+  const imapUser = optionalImapUser();
+  if (!plusCode || !imapUser) return null;
+  const atIndex = imapUser.indexOf('@');
+  if (atIndex <= 0) return null;
+  return `${imapUser.slice(0, atIndex)}+${plusCode}${imapUser.slice(atIndex)}`;
+}
 
 export default async function ApplicationsPage({
   searchParams,
@@ -25,11 +35,27 @@ export default async function ApplicationsPage({
 
   const params = searchParams ? await searchParams : undefined;
   const page = parsePageParam(params?.page) ?? 1;
-  const result = await list(session.userId, { page });
+
+  const [result, profile] = await Promise.all([
+    list(session.userId, { page }),
+    withOwner(session.userId, async (tx) => {
+      const rows = await tx<{ plusCode: string }[]>`
+        select plus_code as "plusCode"
+        from public.profiles
+        where id = ${session.userId}::uuid
+        limit 1
+      `;
+      return rows[0] ?? null;
+    }),
+  ]);
+
   const totalPages = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
   if (result.totalCount > 0 && page > totalPages) {
     redirect(`/applications?page=${totalPages}`);
   }
+
+  const plusCode = profile?.plusCode ?? null;
+  const forwardingAddress = buildForwardingAddress(plusCode);
 
   return (
     <AppShell
@@ -38,8 +64,22 @@ export default async function ApplicationsPage({
       description="Your job-search ledger across manual entries and forwarded emails."
     >
       <div className="grid items-start gap-8 lg:grid-cols-[22rem_1fr]">
-        <div className="lg:sticky lg:top-20">
+        <div className="space-y-6 lg:sticky lg:top-20">
           <AddApplicationForm />
+
+          {(forwardingAddress || plusCode) && (
+            <section aria-labelledby="forwarding-heading" className={`${cardStyles} p-5`}>
+              <h2 id="forwarding-heading" className="text-sm font-semibold text-slate-900">
+                Forward application emails
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                Forward ATS confirmations (Greenhouse, Lever, LinkedIn) to track them automatically.
+              </p>
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs break-all text-slate-800">
+                {forwardingAddress ?? `Code: ${plusCode}`}
+              </div>
+            </section>
+          )}
         </div>
 
         <section aria-labelledby="app-list-heading" className={`${cardStyles} overflow-hidden`}>
@@ -78,6 +118,9 @@ export default async function ApplicationsPage({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3">
+                    <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-600">
+                      {app.source}
+                    </span>
                     <StageBadge stage={app.stage} />
                     <span className="text-xs text-slate-500">
                       {app.appliedAt ? app.appliedAt.toISOString().slice(0, 10) : 'No date'}
