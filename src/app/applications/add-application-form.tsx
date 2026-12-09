@@ -3,6 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
+import {
+  cardStyles,
+  inputStyles,
+  labelStyles,
+  primaryButtonStyles,
+  secondaryButtonStyles,
+} from '@/components/ui';
+
 type FormState =
   | { status: 'idle' }
   | { status: 'submitting' }
@@ -71,65 +79,59 @@ export function AddApplicationForm() {
   }
 
   return (
-    <section aria-labelledby="add-app-heading" style={{ marginTop: '1.5rem', maxWidth: '28rem' }}>
-      <h2 id="add-app-heading" style={{ fontSize: '1.1rem', marginBottom: '0.75rem' }}>
+    <section aria-labelledby="add-app-heading" className={`${cardStyles} p-6`}>
+      <h2 id="add-app-heading" className="text-base font-semibold text-slate-900">
         Add application
       </h2>
-      <form onSubmit={handleSubmit}>
-        <label htmlFor="company" style={{ display: 'block', marginBottom: '0.25rem' }}>
-          Company
-        </label>
-        <input
-          id="company"
-          name="company"
-          type="text"
-          required
-          maxLength={200}
-          value={company}
-          onChange={(e) => {
-            setCompany(e.target.value);
-            if (state.status !== 'idle') setState({ status: 'idle' });
-          }}
-          placeholder="Acme Corp"
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '0.5rem 0.75rem',
-            marginBottom: '0.75rem',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-          }}
-        />
+      <p className="mt-1 text-xs text-slate-500">
+        Record an application that didn&apos;t arrive via email. Saved as applied with no date.
+      </p>
 
-        <label htmlFor="role" style={{ display: 'block', marginBottom: '0.25rem' }}>
-          Role
-        </label>
-        <input
-          id="role"
-          name="role"
-          type="text"
-          required
-          maxLength={200}
-          value={role}
-          onChange={(e) => {
-            setRole(e.target.value);
-            if (state.status !== 'idle') setState({ status: 'idle' });
-          }}
-          placeholder="Backend Engineer"
-          style={{
-            display: 'block',
-            width: '100%',
-            padding: '0.5rem 0.75rem',
-            marginBottom: '0.75rem',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-          }}
-        />
+      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <div>
+          <label htmlFor="company" className={labelStyles}>
+            Company
+          </label>
+          <input
+            id="company"
+            name="company"
+            type="text"
+            required
+            maxLength={200}
+            value={company}
+            onChange={(e) => {
+              setCompany(e.target.value);
+              if (state.status !== 'idle') setState({ status: 'idle' });
+            }}
+            placeholder="Acme Corp"
+            className={inputStyles}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="role" className={labelStyles}>
+            Role
+          </label>
+          <input
+            id="role"
+            name="role"
+            type="text"
+            required
+            maxLength={200}
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value);
+              if (state.status !== 'idle') setState({ status: 'idle' });
+            }}
+            placeholder="Backend Engineer"
+            className={inputStyles}
+          />
+        </div>
 
         <button
           type="submit"
           disabled={hasEmptyField || state.status === 'submitting'}
-          style={{ padding: '0.5rem 1rem', cursor: 'pointer' }}
+          className={`${primaryButtonStyles} w-full`}
         >
           {state.status === 'submitting' ? 'Saving…' : 'Save application'}
         </button>
@@ -137,26 +139,21 @@ export function AddApplicationForm() {
         {state.status === 'duplicate_warning' && (
           <div
             role="status"
-            style={{
-              marginTop: '1rem',
-              padding: '0.75rem',
-              border: '1px solid #d97706',
-              borderRadius: '4px',
-            }}
+            className="rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-sm text-amber-900"
           >
-            <p style={{ margin: '0 0 0.5rem' }}>{state.message}</p>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <p className="leading-snug">{state.message}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => void submitApplication(true)}
-                style={{ padding: '0.4rem 0.85rem', cursor: 'pointer' }}
+                className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white shadow-xs transition hover:bg-amber-700"
               >
                 Save anyway
               </button>
               <button
                 type="button"
                 onClick={() => setState({ status: 'idle' })}
-                style={{ padding: '0.4rem 0.85rem', cursor: 'pointer' }}
+                className={`${secondaryButtonStyles} px-3 py-1.5 text-xs`}
               >
                 Cancel
               </button>
@@ -165,7 +162,10 @@ export function AddApplicationForm() {
         )}
 
         {state.status === 'error' && (
-          <p role="alert" style={{ marginTop: '1rem', color: '#b00020' }}>
+          <p
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+          >
             {state.message}
           </p>
         )}

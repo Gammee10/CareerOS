@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from 'react';
 
+import { inputStyles, labelStyles, primaryButtonStyles } from '@/components/ui';
+
 type FormState =
   | { status: 'idle' }
   | { status: 'submitting' }
@@ -64,44 +66,46 @@ export function SignInForm() {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} style={{ maxWidth: '24rem', marginTop: '1.5rem' }}>
-      <label htmlFor="email" style={{ display: 'block', marginBottom: '0.5rem' }}>
-        Email address
-      </label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        required
-        autoComplete="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="you@example.com"
-        style={{
-          display: 'block',
-          width: '100%',
-          padding: '0.5rem 0.75rem',
-          marginBottom: '0.75rem',
-          border: '1px solid #ccc',
-          borderRadius: '4px',
-        }}
-      />
+    <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 space-y-4">
+      <div>
+        <label htmlFor="email" className={labelStyles}>
+          Email address
+        </label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          className={inputStyles}
+        />
+      </div>
+
       <button
         type="submit"
         disabled={state.status === 'submitting'}
-        style={{ padding: '0.5rem 1rem', cursor: 'pointer' }}
+        className={`${primaryButtonStyles} w-full`}
       >
         {state.status === 'submitting' ? 'Sending…' : 'Send sign-in link'}
       </button>
 
       {state.status === 'sent' && (
-        <p role="status" style={{ marginTop: '1rem' }}>
+        <p
+          role="status"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
+        >
           Check your email for a sign-in link.
         </p>
       )}
 
       {state.status === 'error' && (
-        <p role="alert" style={{ marginTop: '1rem', color: '#b00020' }}>
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800"
+        >
           {state.message}
         </p>
       )}

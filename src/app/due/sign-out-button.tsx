@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import { secondaryButtonStyles } from '@/components/ui';
+
 export function SignOutButton() {
   const [signingOut, setSigningOut] = useState(false);
 
@@ -23,7 +25,7 @@ export function SignOutButton() {
       type="button"
       disabled={signingOut}
       onClick={() => void handleSignOut()}
-      style={{ padding: '0.4rem 0.9rem', cursor: 'pointer' }}
+      className={secondaryButtonStyles}
     >
       {signingOut ? 'Signing out…' : 'Sign out'}
     </button>
