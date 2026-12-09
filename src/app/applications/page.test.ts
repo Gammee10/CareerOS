@@ -104,4 +104,21 @@ describe('ApplicationsPage (/applications)', () => {
     expect(html).toContain('No date');
     expect(html).toContain('href="/applications?page=2"');
   });
+
+  it('redirects to the last valid page when page exceeds totalPages', async () => {
+    getSessionMock.mockResolvedValue({ userId: ownerId, email: 'owner@example.com' });
+    listMock.mockResolvedValue({
+      items: [],
+      page: 999,
+      pageSize: 50,
+      totalCount: 105,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    });
+
+    await expect(
+      ApplicationsPage({ searchParams: Promise.resolve({ page: '999' }) }),
+    ).rejects.toMatchObject({ location: '/applications?page=3' });
+    expect(redirectMock).toHaveBeenCalledWith('/applications?page=3');
+  });
 });

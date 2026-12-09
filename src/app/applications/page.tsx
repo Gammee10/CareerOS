@@ -31,6 +31,9 @@ export default async function ApplicationsPage({
   const page = parsePageParam(params?.page);
   const result = await list(session.userId, { page });
   const totalPages = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
+  if (result.totalCount > 0 && page > totalPages) {
+    redirect(`/applications?page=${totalPages}`);
+  }
 
   return (
     <main style={{ fontFamily: 'system-ui, sans-serif', padding: '3rem', lineHeight: 1.6 }}>
@@ -59,7 +62,7 @@ export default async function ApplicationsPage({
         </h2>
 
         {result.items.length === 0 ? (
-          <p>No applications yet</p>
+          <p>{result.totalCount > 0 ? 'No applications on this page.' : 'No applications yet'}</p>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
             {result.items.map((app) => (
