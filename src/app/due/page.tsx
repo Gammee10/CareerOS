@@ -2,10 +2,10 @@ import { headers } from 'next/headers';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { AppShell } from '@/components/app-shell';
+import { primaryButtonStyles } from '@/components/ui';
 import { withOwner } from '@/lib/db';
 import { getSession } from '@/lib/session';
-
-import { SignOutButton } from './sign-out-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,24 +23,41 @@ export default async function DuePage() {
   });
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '3rem', lineHeight: 1.6 }}>
-      <header
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          maxWidth: '40rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '1.25rem' }}>
-          <h1>Due</h1>
-          <nav aria-label="Primary" style={{ display: 'flex', gap: '1rem' }}>
-            <Link href="/applications">Applications</Link>
-          </nav>
+    <AppShell
+      activeTab="due"
+      title="Due"
+      description="Follow-ups and deadlines coming up in the next 7 days."
+    >
+      <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-xs">
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.75}
+            className="h-5 w-5"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
+            />
+          </svg>
         </div>
-        <SignOutButton />
-      </header>
-      <p style={{ marginTop: '1.5rem' }}>Nothing due yet</p>
-    </main>
+        <h2 className="text-base font-medium text-slate-900">Nothing due yet</h2>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+          Add an application manually now, or check your tracked roles while automatic reminders and
+          forwarded emails arrive in upcoming slices.
+        </p>
+        <div className="mt-6">
+          <Link href="/applications" className={primaryButtonStyles}>
+            View applications
+          </Link>
+        </div>
+      </section>
+    </AppShell>
   );
 }
