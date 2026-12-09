@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import net from 'node:net';
 import postgres from 'postgres';
 
@@ -37,13 +37,30 @@ async function main(): Promise<void> {
       `;
     }
 
+    const plusCode = randomBytes(16).toString('hex');
+
     await sql`
-      insert into public.profiles (id, timezone)
-      values (${userId}::uuid, 'Africa/Nairobi')
+      insert into public.profiles (id, timezone, plus_code)
+      values (${userId}::uuid, 'Africa/Nairobi', ${plusCode})
       on conflict (id) do nothing
     `;
 
-    console.log(`Seeded user ${userId} with profile.`);
+    const profileRows = await sql<{ plusCode: string }[]>`
+      select plus_code as "plusCode" from public.profiles where id = ${userId}::uuid limit 1
+    `;
+    const activeCode = profileRows[0]?.plusCode ?? plusCode;
+    const imapUser = process.env.MAIL_IMAP_USER;
+    const atIndex = imapUser?.indexOf('@') ?? -1;
+    const forwardingAddress =
+      imapUser && atIndex > 0
+        ? `${imapUser.slice(0, atIndex)}+${activeCode}${imapUser.slice(atIndex)}`
+        : null;
+
+    console.log(
+      forwardingAddress
+        ? `Seeded user ${userId} with profile (forwarding: ${forwardingAddress}).`
+        : `Seeded user ${userId} with profile (plus_code: ${activeCode}).`,
+    );
   } finally {
     await sql.end();
   }

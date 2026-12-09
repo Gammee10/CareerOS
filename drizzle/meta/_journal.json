@@ -29,6 +29,20 @@
       "when": 1796818597685,
       "tag": "0003_ledger_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796822437489,
+      "tag": "0004_v3_intake",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796822440473,
+      "tag": "0005_intake_rls_invariants",
+      "breakpoints": true
     }
   ]
 }

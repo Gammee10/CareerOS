@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { authEnv, ConfigError, parseConfig } from './env';
+import { authEnv, ConfigError, ingestEnv, parseConfig } from './env';
 
 const valid = {
   DATABASE_URL:
@@ -98,5 +98,42 @@ describe('authEnv', () => {
     delete process.env.BETTER_AUTH_URL;
 
     expect(() => authEnv()).toThrow(ConfigError);
+  });
+});
+
+describe('ingestEnv', () => {
+  const originalImapUser = process.env.MAIL_IMAP_USER;
+  const originalImapPass = process.env.MAIL_IMAP_PASSWORD;
+  const originalCronSecret = process.env.CRON_SECRET;
+  const originalPaused = process.env.INGEST_PAUSED;
+
+  afterEach(() => {
+    if (originalImapUser === undefined) delete process.env.MAIL_IMAP_USER;
+    else process.env.MAIL_IMAP_USER = originalImapUser;
+
+    if (originalImapPass === undefined) delete process.env.MAIL_IMAP_PASSWORD;
+    else process.env.MAIL_IMAP_PASSWORD = originalImapPass;
+
+    if (originalCronSecret === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = originalCronSecret;
+
+    if (originalPaused === undefined) delete process.env.INGEST_PAUSED;
+    else process.env.INGEST_PAUSED = originalPaused;
+  });
+
+  it('reads IMAP and cron settings without requiring auth secrets', () => {
+    process.env.MAIL_IMAP_USER = 'careeros.inbox@gmail.com';
+    process.env.MAIL_IMAP_PASSWORD = 'app-password';
+    process.env.CRON_SECRET = 'c'.repeat(32);
+    process.env.INGEST_PAUSED = 'true';
+
+    expect(ingestEnv()).toEqual({
+      imapUser: 'careeros.inbox@gmail.com',
+      imapPassword: 'app-password',
+      imapHost: 'imap.gmail.com',
+      imapPort: 993,
+      cronSecret: 'c'.repeat(32),
+      ingestPaused: true,
+    });
   });
 });

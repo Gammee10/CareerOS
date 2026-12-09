@@ -72,3 +72,9 @@ Auto-forwarding through Gmail was tested end to end against a genuine third-part
   production, but it cost two hours of false negatives in testing.
 - Forwarding-address verification needs a human click in a signed-in browser; a scripted GET
   returns HTTP 200 without confirming anything.
+
+## Implementation note — Slice V3 (2026-12-09)
+
+- **Owner routing via `profiles.plus_code`:** Each profile receives a random 32-hex `plus_code` generated via `replace(gen_random_uuid()::text, '-', '')` (migration `drizzle/0004_v3_intake.sql`, displayed in `scripts/seed-user.ts` and `/applications`). Recipient extraction (`src/modules/intake/plus-code.ts`) checks `X-Forwarded-To`, `Delivered-To`, and `To` in priority order; unknown or missing codes log `{ uid }` safely without writing to `inbound` and still advance `mailbox_cursors.last_uid`.
+- **Bounded per-message ingestion:** `POST /api/ingest` (`maxDuration = 60`, timing-safe `CRON_SECRET` bearer check) polls at most **10** messages per run (`40s` time budget guard), persists each raw message to `inbound` (`ON CONFLICT (message_id) DO NOTHING`) alongside `mailbox_cursors.last_uid` before parsing, records `job_runs`, and routes unrecognized templates, low-confidence parses, oversized (> 5 MB) mail, or pre-V8 duplicate `company|role` emails safely to `inbound.status = 'needs_review'`.
+- **Template scope:** V3 supports deterministic Greenhouse, Lever, and LinkedIn Jobs confirmations/updates (`src/modules/intake/parser.ts`), wired into `ledger.createFromEmail()` (`src/modules/ledger/index.ts`).

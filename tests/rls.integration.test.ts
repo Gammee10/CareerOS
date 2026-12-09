@@ -151,4 +151,55 @@ describe('Postgres RLS isolation (Invariant #2)', () => {
       }),
     ).rejects.toThrow(/unique|duplicate/i);
   });
+
+  it('enforces inbound RLS, unique message_id (#6), status/attempts checks (#8/#13), and composite FK (#3)', async () => {
+    const appA = randomUUID();
+    const inboundId = randomUUID();
+    const msgId = `<rls-test-${inboundId}@example.com>`;
+    const sql = getSql();
+
+    await withOwner(userA, async (tx) => {
+      await tx`
+        insert into public.applications (id, owner_id, company, role, stage, source, dedupe_key)
+        values (${appA}::uuid, ${userA}::uuid, 'InbCo', 'SWE', 'applied', 'email', ${`inbco|${appA}`})
+      `;
+      await tx`
+        insert into public.inbound (id, owner_id, message_id, received_at, status, application_id)
+        values (${inboundId}::uuid, ${userA}::uuid, ${msgId}, now(), 'done', ${appA}::uuid)
+      `;
+    });
+
+    const seenByB = await withOwner(userB, async (tx) => {
+      return tx<{ id: string }[]>`select id from public.inbound`;
+    });
+    expect(seenByB).toEqual([]);
+
+    await expect(
+      sql`
+        insert into public.inbound (owner_id, message_id, received_at, status)
+        values (${userA}::uuid, ${msgId}, now(), 'pending')
+      `,
+    ).rejects.toThrow(/unique|duplicate/i);
+
+    await expect(
+      sql`
+        insert into public.inbound (owner_id, message_id, received_at, status)
+        values (${userA}::uuid, ${`<bad-status-${randomUUID()}@example.com>`}, now(), 'banana')
+      `,
+    ).rejects.toThrow(/check|constraint/i);
+
+    await expect(
+      sql`
+        insert into public.inbound (owner_id, message_id, received_at, status, attempts)
+        values (${userA}::uuid, ${`<bad-attempts-${randomUUID()}@example.com>`}, now(), 'dead', 4)
+      `,
+    ).rejects.toThrow(/check|constraint/i);
+
+    await expect(
+      sql`
+        insert into public.inbound (owner_id, message_id, received_at, status, application_id)
+        values (${userB}::uuid, ${`<bad-fk-${randomUUID()}@example.com>`}, now(), 'done', ${appA}::uuid)
+      `,
+    ).rejects.toThrow();
+  });
 });

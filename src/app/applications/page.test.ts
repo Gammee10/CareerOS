@@ -9,13 +9,17 @@ class RedirectSignal extends Error {
   }
 }
 
-const { getSessionMock, listMock, redirectMock } = vi.hoisted(() => ({
-  getSessionMock: vi.fn(),
-  listMock: vi.fn(),
-  redirectMock: vi.fn((url: string) => {
-    throw new RedirectSignal(url);
+const { getSessionMock, listMock, withOwnerMock, optionalImapUserMock, redirectMock } = vi.hoisted(
+  () => ({
+    getSessionMock: vi.fn(),
+    listMock: vi.fn(),
+    withOwnerMock: vi.fn(),
+    optionalImapUserMock: vi.fn(),
+    redirectMock: vi.fn((url: string) => {
+      throw new RedirectSignal(url);
+    }),
   }),
-}));
+);
 
 vi.mock('next/headers', () => ({
   headers: vi.fn().mockResolvedValue(new Headers()),
@@ -30,6 +34,14 @@ vi.mock('@/lib/session', () => ({
   getSession: getSessionMock,
 }));
 
+vi.mock('@/lib/db', () => ({
+  withOwner: withOwnerMock,
+}));
+
+vi.mock('@/lib/env', () => ({
+  optionalImapUser: optionalImapUserMock,
+}));
+
 vi.mock('@/modules/ledger', () => ({
   list: listMock,
 }));
@@ -41,6 +53,8 @@ describe('ApplicationsPage (/applications)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    withOwnerMock.mockResolvedValue({ plusCode: 'code1234abcd' });
+    optionalImapUserMock.mockReturnValue('careeros.inbox@gmail.com');
   });
 
   it('redirects to / when signed out without querying ledger', async () => {
@@ -101,7 +115,9 @@ describe('ApplicationsPage (/applications)', () => {
     expect(html).toContain('Acme Corp');
     expect(html).toContain('Backend Engineer');
     expect(html).toContain('applied');
+    expect(html).toContain('manual');
     expect(html).toContain('No date');
+    expect(html).toContain('careeros.inbox+code1234abcd@gmail.com');
     expect(html).toContain('href="/applications?page=2"');
   });
 

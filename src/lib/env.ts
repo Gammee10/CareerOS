@@ -141,3 +141,43 @@ export function smtpEnv(): { user: string; password: string } {
     password: result.data.MAIL_SMTP_PASSWORD,
   };
 }
+
+const ingestSchema = z.object({
+  MAIL_IMAP_USER: z.string().email('must be an email address'),
+  MAIL_IMAP_PASSWORD: nonEmpty,
+  MAIL_IMAP_HOST: z.string().min(1).optional().default('imap.gmail.com'),
+  MAIL_IMAP_PORT: z.coerce.number().int().min(1).max(65535).optional().default(993),
+  CRON_SECRET: z.string().min(32, 'must be at least 32 characters — it guards a mailbox'),
+  INGEST_PAUSED: z.enum(['true', 'false']).optional(),
+});
+
+export interface IngestConfig {
+  imapUser: string;
+  imapPassword: string;
+  imapHost: string;
+  imapPort: number;
+  cronSecret: string;
+  ingestPaused: boolean;
+}
+
+/** Scheduled IMAP ingest and cron bearer configuration without requiring auth/SMTP vars. */
+export function ingestEnv(): IngestConfig {
+  const result = ingestSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new ConfigError(formatIssues(result.error));
+  }
+  return {
+    imapUser: result.data.MAIL_IMAP_USER,
+    imapPassword: result.data.MAIL_IMAP_PASSWORD,
+    imapHost: result.data.MAIL_IMAP_HOST,
+    imapPort: result.data.MAIL_IMAP_PORT,
+    cronSecret: result.data.CRON_SECRET,
+    ingestPaused: result.data.INGEST_PAUSED === 'true',
+  };
+}
+
+/** Optional IMAP address lookup for UI display without failing if IMAP isn't configured yet. */
+export function optionalImapUser(): string | null {
+  const parsed = z.string().email().safeParse(process.env.MAIL_IMAP_USER);
+  return parsed.success ? parsed.data : null;
+}
