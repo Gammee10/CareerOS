@@ -3,9 +3,9 @@
 **Your career search, organised.** Forward your application emails, and CareerOS tells you where each
 application stands and what you owe next — before a deadline slips past.
 
-> **Status: Slices V1–V2 implemented (auth, `/due`, and manual `/applications` entry).** The design is
-> complete (see [`docs/`](docs/README.md)); slices V3–V9 are being built one step at a time. Anything
-> not yet built is marked as such.
+> **Status: Slices V1–V3 implemented (auth, `/due`, manual `/applications`, and IMAP `/api/ingest`).**
+> The design is complete (see [`docs/`](docs/README.md)); slices V4–V9 are being built one step at a time.
+> Anything not yet built is marked as such.
 
 ## What it does
 

@@ -9,7 +9,7 @@ concurrency and retention come in D4.2–D4.7.
 
 | Table             | Owner module | Holds                                                                          | Why it exists                                                                            |
 | ----------------- | ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `profiles`        | (platform)   | One row per user: timezone                                                     | Better Auth owns `user`/`session`/`account`/`verification`; `profiles` adds what is ours |
+| `profiles`        | (platform)   | One row per user: timezone and unique forwarding `plus_code`                   | Better Auth owns `user`/`session`/`account`/`verification`; `profiles` adds what is ours |
 | `applications`    | ledger       | The applications themselves                                                    | The thing the product is about                                                           |
 | `events`          | ledger       | Append-only history of every change                                            | Timeline now, analytics later (ADR 0007)                                                 |
 | `inbound`         | intake       | One row per forwarded email: raw text, parse result, queue state, review state | The queue **and** the audit trail of what arrived                                        |
@@ -43,6 +43,7 @@ erDiagram
 create table public.profiles (
   id          uuid primary key references public."user"(id) on delete cascade,
   timezone    text not null default 'Africa/Nairobi',
+  plus_code   text not null unique default replace(gen_random_uuid()::text, '-', ''),
   created_at  timestamptz not null default now()
 );
 
