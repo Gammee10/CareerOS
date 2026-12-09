@@ -1,4 +1,15 @@
-import { boolean, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigserial,
+  boolean,
+  foreignKey,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 /**
  * Better Auth core tables (ADR 0010, UUID IDs enabled) plus CareerOS `profiles` (D4.1).
@@ -63,3 +74,49 @@ export const profiles = pgTable('profiles', {
   timezone: text('timezone').notNull().default('Africa/Nairobi'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const applications = pgTable(
+  'applications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    company: text('company').notNull(),
+    role: text('role'),
+    stage: text('stage').notNull().default('applied'),
+    source: text('source').notNull().default('manual'),
+    dedupeKey: text('dedupe_key').notNull(),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    lastActivityAt: timestamp('last_activity_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('applications_owner_idx').on(t.ownerId, t.lastActivityAt),
+    index('applications_dedupe_idx').on(t.ownerId, t.dedupeKey),
+    unique('applications_id_owner_unique').on(t.id, t.ownerId),
+  ],
+);
+
+export const events = pgTable(
+  'events',
+  {
+    id: bigserial('id', { mode: 'bigint' }).primaryKey(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    applicationId: uuid('application_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('events_app_idx').on(t.applicationId, t.occurredAt),
+    foreignKey({
+      columns: [t.applicationId, t.ownerId],
+      foreignColumns: [applications.id, applications.ownerId],
+      name: 'events_application_owner_fk',
+    }).onDelete('cascade'),
+  ],
+);

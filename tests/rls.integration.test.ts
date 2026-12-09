@@ -60,4 +60,95 @@ describe('Postgres RLS isolation (Invariant #2)', () => {
   it('rejects a non-UUID ownerId before opening a transaction', async () => {
     await expect(withOwner('not-a-uuid', async () => 'nope')).rejects.toThrow(/owner/i);
   });
+
+  it('isolates applications and events across users under RLS', async () => {
+    const appId = randomUUID();
+
+    await withOwner(userA, async (tx) => {
+      await tx`
+        insert into public.applications (id, owner_id, company, role, stage, source, dedupe_key)
+        values (${appId}::uuid, ${userA}::uuid, 'Acme', 'Engineer', 'applied', 'manual', 'acme|engineer')
+      `;
+      await tx`
+        insert into public.events (owner_id, application_id, type, payload)
+        values (${userA}::uuid, ${appId}::uuid, 'created', '{"source":"manual"}'::jsonb)
+      `;
+    });
+
+    const seenByB = await withOwner(userB, async (tx) => {
+      const apps = await tx<{ id: string }[]>`select id from public.applications`;
+      const evts = await tx<{ id: string }[]>`select id from public.events`;
+      const crossUpdate = await tx<{ id: string }[]>`
+        update public.applications set company = 'Hijacked' where id = ${appId}::uuid returning id
+      `;
+      return { apps, evts, crossUpdate };
+    });
+
+    expect(seenByB.apps).toEqual([]);
+    expect(seenByB.evts).toEqual([]);
+    expect(seenByB.crossUpdate).toEqual([]);
+  });
+
+  it('enforces append-only events (Invariant #18) and composite ownership FK (Invariant #3)', async () => {
+    const appA = randomUUID();
+    const sql = getSql();
+
+    await withOwner(userA, async (tx) => {
+      await tx`
+        insert into public.applications (id, owner_id, company, role, stage, source, dedupe_key)
+        values (${appA}::uuid, ${userA}::uuid, 'Beta', 'Designer', 'applied', 'manual', 'beta|designer')
+      `;
+      await tx`
+        insert into public.events (owner_id, application_id, type, payload)
+        values (${userA}::uuid, ${appA}::uuid, 'created', '{}'::jsonb)
+      `;
+    });
+
+    await expect(
+      withOwner(userA, async (tx) => {
+        await tx`update public.events set type = 'tampered' where application_id = ${appA}::uuid`;
+      }),
+    ).rejects.toThrow(/permission denied/i);
+
+    await expect(
+      withOwner(userA, async (tx) => {
+        await tx`delete from public.events where application_id = ${appA}::uuid`;
+      }),
+    ).rejects.toThrow(/permission denied/i);
+
+    // Mismatched (application_id, owner_id) must fail composite FK even from privileged owner role
+    await expect(
+      sql`
+        insert into public.events (owner_id, application_id, type, payload)
+        values (${userB}::uuid, ${appA}::uuid, 'created', '{}'::jsonb)
+      `,
+    ).rejects.toThrow();
+  });
+
+  it('allows duplicate manual applications while blocking duplicate email-sourced applications', async () => {
+    await withOwner(userA, async (tx) => {
+      await tx`
+        insert into public.applications (owner_id, company, role, stage, source, dedupe_key)
+        values
+          (${userA}::uuid, 'Gamma', 'SWE', 'applied', 'manual', 'gamma|swe'),
+          (${userA}::uuid, 'Gamma', 'SWE', 'applied', 'manual', 'gamma|swe')
+      `;
+    });
+
+    await withOwner(userA, async (tx) => {
+      await tx`
+        insert into public.applications (owner_id, company, role, stage, source, dedupe_key)
+        values (${userA}::uuid, 'Delta', 'PM', 'applied', 'email', 'delta|pm')
+      `;
+    });
+
+    await expect(
+      withOwner(userA, async (tx) => {
+        await tx`
+          insert into public.applications (owner_id, company, role, stage, source, dedupe_key)
+          values (${userA}::uuid, 'Delta', 'PM', 'applied', 'email', 'delta|pm')
+        `;
+      }),
+    ).rejects.toThrow(/unique|duplicate/i);
+  });
 });

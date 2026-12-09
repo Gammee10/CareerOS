@@ -15,6 +15,20 @@
       "when": 1796165982831,
       "tag": "0001_rls_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796818594329,
+      "tag": "0002_v2_ledger",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796818597685,
+      "tag": "0003_ledger_rls",
+      "breakpoints": true
     }
   ]
 }

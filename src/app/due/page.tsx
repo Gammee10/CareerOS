@@ -1,4 +1,5 @@
 import { headers } from 'next/headers';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { withOwner } from '@/lib/db';
@@ -31,7 +32,12 @@ export default async function DuePage() {
           maxWidth: '40rem',
         }}
       >
-        <h1>Due</h1>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '1.25rem' }}>
+          <h1>Due</h1>
+          <nav aria-label="Primary" style={{ display: 'flex', gap: '1rem' }}>
+            <Link href="/applications">Applications</Link>
+          </nav>
+        </div>
         <SignOutButton />
       </header>
       <p style={{ marginTop: '1.5rem' }}>Nothing due yet</p>
