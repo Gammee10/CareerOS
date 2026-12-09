@@ -41,13 +41,13 @@ describe('parseRawEmail', () => {
         'Subject: Thank you for applying to Acme',
         'Content-Type: text/html; charset="utf-8"',
         '',
-        '<html><body><script>alert(1)</script><p>We received your application for Staff Engineer at Acme.</p></body></html>',
+        '<html><body><script>alert(1)</script><p>Your application was sent to Acme</p><p>Staff Engineer</p></body></html>',
       ].join('\r\n'),
     );
 
     const parsed = await parseRawEmail(raw, new Date('2026-12-09T11:00:00.000Z'));
 
-    expect(parsed.text).toContain('Staff Engineer');
+    expect(parsed.text).toMatch(/Your application was sent to Acme[\r\n]+Staff Engineer/);
     expect(parsed.text).not.toContain('alert(1)');
     expect(parsed.text).not.toContain('<script>');
   });

@@ -8,20 +8,13 @@ import { cardStyles, secondaryButtonStyles } from '@/components/ui';
 import { withOwner } from '@/lib/db';
 import { optionalImapUser } from '@/lib/env';
 import { getSession } from '@/lib/session';
+import { formatForwardingAddress } from '@/modules/intake/plus-code';
 import { list } from '@/modules/ledger';
 import { parsePageParam } from '@/modules/ledger/pagination';
 
 import { AddApplicationForm } from './add-application-form';
 
 export const dynamic = 'force-dynamic';
-
-function buildForwardingAddress(plusCode: string | null): string | null {
-  const imapUser = optionalImapUser();
-  if (!plusCode || !imapUser) return null;
-  const atIndex = imapUser.indexOf('@');
-  if (atIndex <= 0) return null;
-  return `${imapUser.slice(0, atIndex)}+${plusCode}${imapUser.slice(atIndex)}`;
-}
 
 export default async function ApplicationsPage({
   searchParams,
@@ -55,7 +48,7 @@ export default async function ApplicationsPage({
   }
 
   const plusCode = profile?.plusCode ?? null;
-  const forwardingAddress = buildForwardingAddress(plusCode);
+  const forwardingAddress = formatForwardingAddress(optionalImapUser(), plusCode);
 
   return (
     <AppShell

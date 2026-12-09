@@ -1,4 +1,4 @@
-import { withOwner, withSystem } from '@/lib/db';
+import { withOwner, withSystem, type Sql } from '@/lib/db';
 import { ingestEnv } from '@/lib/env';
 import { logError, logEvent } from '@/lib/log';
 import { createFromEmail } from '@/modules/ledger';
@@ -40,6 +40,27 @@ async function advanceMailboxCursor(
   });
 }
 
+async function markInboundStatus(
+  tx: Sql,
+  inboundId: string,
+  status: 'done' | 'needs_review',
+  applicationId: string | null,
+  parsed: unknown,
+  lastError: string | null,
+): Promise<void> {
+  await tx`
+    update public.inbound
+    set
+      status = ${status},
+      application_id = ${applicationId}::uuid,
+      parsed = ${JSON.stringify(parsed)}::jsonb,
+      last_error = ${lastError},
+      lease_until = null,
+      updated_at = now()
+    where id = ${inboundId}::uuid
+  `;
+}
+
 async function updateInboundState(
   ownerId: string,
   inboundId: string,
@@ -48,17 +69,23 @@ async function updateInboundState(
   parsed: unknown,
   lastError: string | null,
 ): Promise<void> {
-  await withOwner(ownerId, async (tx) => {
+  await withOwner(ownerId, (tx) =>
+    markInboundStatus(tx, inboundId, status, applicationId, parsed, lastError),
+  );
+}
+
+async function finishJobRun(
+  jobRunId: number,
+  outcome: IngestSummary['outcome'],
+  counts: IngestCounts,
+  error: string | null,
+  finishedAt: Date,
+): Promise<void> {
+  await withSystem(async (tx) => {
     await tx`
-      update public.inbound
-      set
-        status = ${status},
-        application_id = ${applicationId}::uuid,
-        parsed = ${JSON.stringify(parsed)}::jsonb,
-        last_error = ${lastError},
-        lease_until = null,
-        updated_at = now()
-      where id = ${inboundId}::uuid
+      update public.job_runs
+      set outcome = ${outcome}, counts = ${JSON.stringify(counts)}::jsonb, error = ${error}, finished_at = ${finishedAt}
+      where id = ${jobRunId}
     `;
   });
 }
@@ -248,7 +275,8 @@ export async function ingest(options: IngestOptions = {}): Promise<IngestSummary
         text: email.text,
       });
 
-      if (parsedApp.confidence < CONFIDENCE_THRESHOLD || !parsedApp.company || !parsedApp.stage) {
+      const { company, role, stage } = parsedApp;
+      if (parsedApp.confidence < CONFIDENCE_THRESHOLD || !company || !stage) {
         counts.reviewed += 1;
         await updateInboundState(ownerId, inboundId, 'needs_review', null, parsedApp, null);
         continue;
@@ -259,9 +287,9 @@ export async function ingest(options: IngestOptions = {}): Promise<IngestSummary
         const ledgerResult = await createFromEmail(
           ownerId,
           {
-            company: parsedApp.company!,
-            role: parsedApp.role,
-            stage: parsedApp.stage!,
+            company,
+            role,
+            stage,
             appliedAt: email.receivedAt,
             inboundId,
           },
@@ -273,17 +301,7 @@ export async function ingest(options: IngestOptions = {}): Promise<IngestSummary
           ledgerResult.status === 'created' ? ledgerResult.application.id : null;
         const lastError = ledgerResult.status === 'duplicate' ? 'duplicate_application' : null;
 
-        await tx`
-          update public.inbound
-          set
-            status = ${nextStatus},
-            application_id = ${applicationId}::uuid,
-            parsed = ${JSON.stringify(parsedApp)}::jsonb,
-            last_error = ${lastError},
-            lease_until = null,
-            updated_at = now()
-          where id = ${inboundId}::uuid
-        `;
+        await markInboundStatus(tx, inboundId, nextStatus, applicationId, parsedApp, lastError);
 
         return nextStatus;
       });
@@ -299,24 +317,12 @@ export async function ingest(options: IngestOptions = {}): Promise<IngestSummary
     runError = cause instanceof Error ? cause.message.slice(0, 200) : 'ingest_failed';
     logError('ingest_run_failed', cause, { outcome, ...counts });
     if (outcome === 'failed') {
-      await withSystem(async (tx) => {
-        await tx`
-          update public.job_runs
-          set outcome = ${outcome}, counts = ${JSON.stringify(counts)}::jsonb, error = ${runError}, finished_at = ${now()}
-          where id = ${jobRunId}
-        `;
-      }).catch(() => {});
+      await finishJobRun(jobRunId, outcome, counts, runError, now()).catch(() => {});
       throw cause;
     }
   }
 
-  await withSystem(async (tx) => {
-    await tx`
-      update public.job_runs
-      set outcome = ${outcome}, counts = ${JSON.stringify(counts)}::jsonb, error = ${runError}, finished_at = ${now()}
-      where id = ${jobRunId}
-    `;
-  });
+  await finishJobRun(jobRunId, outcome, counts, runError, now());
 
   return { ok: true, outcome, counts };
 }

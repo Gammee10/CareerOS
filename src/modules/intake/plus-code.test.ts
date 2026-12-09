@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { extractPlusCode } from './plus-code';
+import { extractPlusCode, formatForwardingAddress } from './plus-code';
 
 describe('extractPlusCode', () => {
   const mailbox = 'careeros.inbox@gmail.com';
@@ -64,5 +64,11 @@ describe('extractPlusCode', () => {
         mailbox,
       ),
     ).toBeNull();
+  });
+
+  it('formats a full forwarding address from mailbox user and plus_code', () => {
+    expect(formatForwardingAddress(mailbox, 'code123')).toBe('careeros.inbox+code123@gmail.com');
+    expect(formatForwardingAddress(null, 'code123')).toBeNull();
+    expect(formatForwardingAddress(mailbox, null)).toBeNull();
   });
 });

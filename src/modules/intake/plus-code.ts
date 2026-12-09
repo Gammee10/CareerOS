@@ -45,3 +45,14 @@ export function extractPlusCode(headers: RecipientHeaders, mailboxAddress: strin
 
   return null;
 }
+
+/** Build the owner's full forwarding email address from the shared IMAP user and profile code. */
+export function formatForwardingAddress(
+  mailboxUser: string | null,
+  plusCode: string | null,
+): string | null {
+  if (!mailboxUser || !plusCode) return null;
+  const atIndex = mailboxUser.indexOf('@');
+  if (atIndex <= 0) return null;
+  return `${mailboxUser.slice(0, atIndex)}+${plusCode}${mailboxUser.slice(atIndex)}`;
+}
