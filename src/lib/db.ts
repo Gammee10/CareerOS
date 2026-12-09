@@ -68,3 +68,18 @@ export async function withOwner<T>(ownerId: string, fn: (tx: Sql) => Promise<T>)
 
   return result as T;
 }
+
+/**
+ * Run a system-level scheduled transaction (e.g. `mailbox_cursors`, `job_runs`, plus-code lookup)
+ * bounded by the same 5 s statement timeout (D6, ADR 0010).
+ */
+export async function withSystem<T>(fn: (tx: Sql) => Promise<T>): Promise<T> {
+  const sql = getSql();
+  const result = await sql.begin(async (rawTx) => {
+    const tx = rawTx as unknown as Sql;
+    await tx`set local statement_timeout = '5s'`;
+    return fn(tx);
+  });
+
+  return result as T;
+}
