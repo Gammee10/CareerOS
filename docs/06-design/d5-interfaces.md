@@ -45,8 +45,9 @@ Machine endpoints carry a bearer secret; user routes require a session (except `
 | `/due`               | GET      | session        | —                                   | `planning.listDue()` (empty state in V1)        |
 | `/review`            | GET      | session        | —                                   | `intake.listReview()`                           |
 | `/review/[id]`       | POST     | session        | yes — conditional update            | `intake.resolveReview()`                        |
-| `/applications`      | GET      | session        | —                                   | `ledger.list()`                                 |
-| `/applications`      | POST     | session        | no — intentional duplicates allowed | `ledger.create()`                               |
+| `/applications`      | GET      | session        | —                                   | `ledger.list()` (SSR list + manual add UI)      |
+| `/api/applications`  | GET      | session        | —                                   | `ledger.list()` (paginated JSON)                |
+| `/api/applications`  | POST     | session        | no — intentional duplicates allowed | `ledger.create()`                               |
 | `/applications/[id]` | PATCH    | session        | yes — same value is a no-op         | `ledger.update()`                               |
 | `/due/[id]`          | POST     | session        | yes — conditional update            | `planning.complete/snooze()`                    |
 | `/settings`          | GET/POST | session        | yes — same value is a no-op         | `profiles`                                      |
@@ -56,8 +57,10 @@ Machine endpoints carry a bearer secret; user routes require a session (except `
 `WHERE state = 'open'` and the second one changes nothing. **The idempotency lives in the data layer,
 where it cannot be forgotten.**
 
-The one route that is _deliberately_ not idempotent is `POST /applications` — S6 allows a genuine
+The one route that is _deliberately_ not idempotent is `POST /api/applications` — S6 allows a genuine
 second application to the same company, and the dedupe index only constrains email-created rows.
+Without `confirmDuplicate: true`, a matching `company|role` returns `409 conflict` so the UI can warn
+the user before proceeding.
 
 ## 4. Error format
 
